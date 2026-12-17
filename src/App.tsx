@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchBoardJobs, fetchJobs, useAppState } from "./store";
 import { type Job } from "./types";
-import { DeleteDialog } from "./ui/common";
+import { DeleteDialog, KeyDialog } from "./ui/common";
+import { KEY_OF, keyOf } from "./appShared";
 import { Jobs } from "./pages/Jobs";
 import { FindPage } from "./pages/FindJobs";
 import { TargetsPage } from "./pages/Targets";
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <div className="layout">
       <DeleteDialog />
+      <KeyDialog saved={(p) => keyOf(state, p)} save={(p, key) => update({ [KEY_OF[p]!]: key })} />
       <nav className="tabs app-chrome">
         <span className="brand">AutoResume</span>
         {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (

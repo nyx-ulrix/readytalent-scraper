@@ -20,7 +20,6 @@ export function TargetsPage({ state, update, sel, setSel, open, setBoardJobs }: 
   const [busy, setBusy] = useState<"" | "write" | "search">("");
   const [status, setStatus] = useState("");
   const [err, setErr] = useState("");
-  const hasKey = !!aiCfg(state).key;
   const opts = { ...defaultState.boardSearch, ...state.boardSearch };
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   useEffect(() => (busy === "search" ? window.desktop?.onBoardsProgress((p) => { setStatus(p.msg); if (p.total) setProg({ done: p.done || 0, total: p.total }); }) : undefined), [busy]);
@@ -58,10 +57,9 @@ export function TargetsPage({ state, update, sel, setSel, open, setBoardJobs }: 
     <div className="search-panel app-chrome">
       <div className="row">
         <input value={draft} placeholder="Type a specific job title, e.g. Forward Deployed Engineer" onChange={(e) => setDraft(e.target.value)} style={{ flex: 1, minWidth: 220 }}
-          onKeyDown={(e) => { if (e.key === "Enter" && draft.trim() && hasKey && !busy) void write(draft.trim()); }} />
-        <button disabled={!hasKey || !!busy || !draft.trim()} title="Uses AI tokens" onClick={() => void write(draft.trim())}>✦ {busy === "write" ? "Writing…" : "Generate posting"}</button>
+          onKeyDown={(e) => { if (e.key === "Enter" && draft.trim() && !busy) void write(draft.trim()); }} />
+        <button disabled={!!busy || !draft.trim()} title="Uses AI tokens" onClick={() => void write(draft.trim())}>✦ {busy === "write" ? "Writing…" : "Generate posting"}</button>
       </div>
-      {!hasKey && <div className="small muted">Add an AI key in Settings to generate postings.</div>}
       {targets.length > 0 && t && (
         <>
           <div className="row" style={{ marginTop: 8, alignItems: "center" }}>
@@ -84,7 +82,7 @@ export function TargetsPage({ state, update, sel, setSel, open, setBoardJobs }: 
             {isDesktop() ? <button disabled={!!busy} onClick={() => void search()}>{busy === "search" ? "Searching…" : "Search jobs like this"}</button> : <span className="small muted">Searching runs on the laptop app.</span>}
             {busy === "search" && <button className="ghost" onClick={() => window.desktop!.stopBoards()}>Stop</button>}
             <button className="ghost" disabled={!!busy} onClick={addTerms} title="Adds these terms to Find jobs → LinkedIn and Indeed">Add terms to Find jobs</button>
-            <button className="ghost" disabled={!!busy || !hasKey} title="Uses AI tokens" onClick={() => void write(t.title)}>✦ Regenerate</button>
+            <button className="ghost" disabled={!!busy} title="Uses AI tokens" onClick={() => void write(t.title)}>✦ Regenerate</button>
             {(t.jobs || []).length > 0 && <button className="ghost" disabled={!!busy} onClick={async () => { if (await confirmDelete(`Clear the ${(t.jobs || []).length} jobs stored under "${t.title}"? Saved, applied and tailored items stay.`)) { update((s) => ({ ...s, targets: (s.targets || []).map((x) => (x.title === t.title ? { ...x, jobs: [] } : x)) })); setSel(null); } }}>Clear jobs</button>}
             <button className="ghost" disabled={!!busy} onClick={async () => { if (await confirmDelete(`Remove "${t.title}" and its ${(t.jobs || []).length} stored jobs? Saved, applied and tailored items stay.`)) { update((s) => ({ ...s, targets: (s.targets || []).filter((x) => x.title !== t.title) })); setSel(null); } }}>Remove title</button>
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PROVIDERS, setKeyPrompt, type Provider } from "../ai";
 
 /** Anything that deletes stored data asks you to type "delete" first, like GitHub. Resolves true only then. */
 let askDelete: ((what: string) => Promise<boolean>) | null = null;
@@ -22,6 +23,45 @@ export function DeleteDialog() {
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
           <button className="ghost" onClick={() => close(false)}>Cancel</button>
           <button className="danger" disabled={!ready} onClick={() => close(true)}>Delete</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Asks for an API key when an AI action needs one and none is saved, then saves it and lets the action continue.
+ * `saved` returns the key already stored (so several calls in one action ask only once).
+ */
+export function KeyDialog({ saved, save }: { saved: (p: Provider) => string; save: (p: Provider, key: string) => void }) {
+  const [req, setReq] = useState<{ p: Provider; done: (key: string | null) => void } | null>(null);
+  const [key, setKey] = useState("");
+  const live = useRef({ saved, save }); live.current = { saved, save };
+  useEffect(() => {
+    let open: Promise<string | null> | null = null;
+    setKeyPrompt((p) => {
+      const have = live.current.saved(p);
+      if (have) return Promise.resolve(have);
+      open ??= new Promise<string | null>((done) => { setKey(""); setReq({ p, done }); }).finally(() => { open = null; });
+      return open;
+    });
+    return () => setKeyPrompt(null);
+  }, []);
+  if (!req) return null;
+  const close = (k: string | null) => { if (k) live.current.save(req.p, k); req.done(k); setReq(null); };
+  const info = PROVIDERS[req.p];
+  const ok = key.trim().length > 0;
+  return (
+    <div className="modal-back" onClick={() => close(null)}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="key-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") close(null); }}>
+        <b id="key-title">{info.label} API key</b>
+        <p>This needs your own API key. Get one at <a href={info.keyUrl} target="_blank" rel="noreferrer">{new URL(info.keyUrl).host}</a>, then paste it here.</p>
+        <p className="small muted">It stays on your devices (this browser and your laptop's AutoResume data) and is sent only to {info.label}. Change or clear it in Settings → AI.</p>
+        <input autoFocus type="password" autoComplete="off" placeholder={info.placeholder} value={key} onChange={(e) => setKey(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && ok) close(key.trim()); }} />
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+          <button className="ghost" onClick={() => close(null)}>Cancel</button>
+          <button disabled={!ok} onClick={() => close(key.trim())}>Save and continue</button>
         </div>
       </div>
     </div>
