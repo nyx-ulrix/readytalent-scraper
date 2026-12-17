@@ -2,6 +2,32 @@
 
 AutoResume pulls job listings from SIT's ReadyTalent portal, and from LinkedIn and Indeed when you ask. It turns your details into tailored, ATS-optimised A4 resumes and cover letters using Gemini, OpenAI, Qwen or Claude. Everything stays on your own computer. Runs on Windows and macOS.
 
+> **Skills demonstrated:** TypeScript, React 19, Electron 37, Node.js, Vite · web scraping inside an authenticated session (SIT ADFS sign-in, the portal's own JSON API, LinkedIn/Indeed guest pages, JSON-LD job data) · LLM integration across five providers with bring-your-own keys, fact-grounding and rule checks against hallucination · print-accurate A4 layout and PDF export · a local LAN server with revision-checked multi-device sync · OS-level credential encryption (DPAPI / Keychain) · GitHub Actions release pipeline for Windows and macOS.
+
+![AutoResume demo: jobs, a job with ATS keywords, Find jobs, Targets, the A4 resume, Details and Settings](docs/media/autoresume-demo.gif)
+
+Full recording: [docs/media/autoresume-demo.mp4](docs/media/autoresume-demo.mp4) · More docs: [How-to guide](docs/GUIDE.md) · [Local API reference](docs/API.md) · [Troubleshooting and FAQ](docs/TROUBLESHOOTING.md) · [Architecture](docs/ARCHITECTURE.md)
+
+| Jobs | A job with ATS keywords | Find jobs |
+| --- | --- | --- |
+| ![Jobs list](docs/media/01-jobs.png) | ![Job detail](docs/media/02-job-detail.png) | ![Find jobs](docs/media/03-find-jobs.png) |
+| **Targets** | **Resume (A4)** | **Settings (your own AI key)** |
+| ![Targets](docs/media/04-targets.png) | ![Resume](docs/media/05-resume.png) | ![Settings](docs/media/07-settings.png) |
+
+Screenshots use a made-up demo profile ("Alex Tan") and made-up jobs.
+
+## Features
+
+- **Job sources:** SIT ReadyTalent (signs in for you), LinkedIn and Indeed search, any pasted job link or text.
+- **Tailored documents:** ATS keyword match, tailored resume (up to 2 A4 pages) and cover letter (1 page) per job, four templates, hand edits, PDF export with clickable links.
+- **Grounded AI:** the AI may only use facts from your resume and your own notes; a fact-check pass and fixed rules undo invented numbers, skills and employers.
+- **Bring your own AI:** your own key for Gemini, OpenAI, Qwen, Claude or Perplexity, or your own Gemini CLI / Claude Code sign-in. No key ships with the app.
+- **Job tracking:** save, applied, rejected, not hiring, not interested; filters by pay, skills, programme, distance (OneMap / OpenStreetMap); CSV export.
+- **Targets:** type a job title, get an example posting, search terms and a "most like this" ranking.
+- **Phone and tablet:** the same UI over your home Wi-Fi, synced with the laptop.
+
+**Tech stack:** Electron 37 · React 19 · TypeScript 5 · Vite 8 · Node.js 22+ · electron-builder · GitHub Actions · pnpm.
+
 ## Download
 
 Get the latest version from the [releases page](https://github.com/nyx-ulrix/readytalent-scraper/releases/latest).
