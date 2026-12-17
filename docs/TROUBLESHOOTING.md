@@ -22,7 +22,7 @@
 
 ## AI
 
-**"Add your … API key in Settings first."** The chosen provider has no key yet. Paste your own key in Settings → AI. AutoResume never ships or falls back to a key of its own.
+**A box asks for an API key.** The chosen provider has no key yet. Paste your own key there and the action carries on; change or clear it later in Settings → AI. Cancel and you see "Add your … API key to use this." AutoResume never ships or falls back to a key of its own.
 
 **Quota or 429 errors.** Free Gemini keys have daily limits; the default Gemini model falls back to another model on quota errors. Wait, pick a different model, or use another provider.
 

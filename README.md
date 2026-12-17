@@ -65,7 +65,7 @@ On a Mac, closing the window does not quit AutoResume, so a tablet can still con
 
 ## First-time setup (Settings tab)
 
-1. **AI key.** Choose a provider and paste its API key. Gemini has a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey); OpenAI, Qwen and Claude also work. You can pick the exact model, and the list shows each model's price per million tokens.
+1. **AI key.** Choose a provider and paste its API key (or just press any ✦ button: if no key is saved, a box asks for one and then carries on). Gemini has a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey); OpenAI, Qwen and Claude also work. You can pick the exact model, and the list shows each model's price per million tokens.
 2. **ReadyTalent sign-in.** Enter your SIT email and password once. They are encrypted on your computer (Windows account protection or the Mac Keychain) and used only to sign in to ReadyTalent for you. On a Mac, click **Always Allow** if it asks about the Keychain.
 3. **Your details.** Upload your current resume (PDF, photo or `.md`) or type everything in, then check the fields. Fill in Portfolio, LinkedIn and GitHub separately.
 4. **More about you.** Add facts the AI may use that are not on your resume, such as "Fluent in English and Mandarin". The AI may only use facts from your resume and this box.

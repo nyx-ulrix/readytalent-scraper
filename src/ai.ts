@@ -240,26 +240,31 @@ function extractJson(t: string): string {
   return a >= 0 && b > a ? s.slice(a, b + 1) : s;
 }
 
+/** Set by the app: returns the saved key for a provider, or asks the user for one (null = cancelled). */
+let getKey: ((p: Provider) => Promise<string | null>) | null = null;
+export const setKeyPrompt = (f: typeof getKey) => { getKey = f; };
+
 export async function ai(cfg: AiConfig, prompt: string, system: string, json = false, file?: Attachment): Promise<string> {
   const picked = (cfg.model || "").trim();
   if (cfg.provider === "gemini-cli" || cfg.provider === "claude-code") return accountAi(cfg.provider, picked, prompt, system, json, file);
-  if (!cfg.key) throw new Error(`Add your ${PROVIDERS[cfg.provider].label} API key in Settings first.`);
+  const key = cfg.key || (await getKey?.(cfg.provider)) || "";
+  if (!key) throw new Error(`Add your ${PROVIDERS[cfg.provider].label} API key to use this.`);
   switch (cfg.provider) {
     case "perplexity": {
-      const out = await openaiCompatible(PERPLEXITY_BASE, cfg.key, picked || "sonar-pro", json ? `${prompt}\n\nAnswer with the JSON only.` : prompt, system, json, file);
+      const out = await openaiCompatible(PERPLEXITY_BASE, key, picked || "sonar-pro", json ? `${prompt}\n\nAnswer with the JSON only.` : prompt, system, json, file);
       return json ? extractJson(out) : out;
     }
-    case "gemini": return gemini(cfg.key, picked, prompt, system, json, file);
+    case "gemini": return gemini(key, picked, prompt, system, json, file);
     case "openai": {
       const model = picked || "gpt-4o-mini";
-      return RESPONSES_ONLY.test(model) ? openaiResponses(cfg.key, model, prompt, system, json, file) : openaiCompatible(OPENAI_BASE, cfg.key, model, prompt, system, json, file);
+      return RESPONSES_ONLY.test(model) ? openaiResponses(key, model, prompt, system, json, file) : openaiCompatible(OPENAI_BASE, key, model, prompt, system, json, file);
     }
     case "qwen": {
       // Image import needs a vision model; keep the pick if it is one.
       const model = file ? (/(vl|omni|qvq)/.test(picked) ? picked : "qwen-vl-plus") : picked || "qwen-plus";
-      return openaiCompatible(QWEN_BASE, cfg.key, model, prompt, system, json, file);
+      return openaiCompatible(QWEN_BASE, key, model, prompt, system, json, file);
     }
-    case "anthropic": return anthropic(cfg.key, picked || "claude-opus-5", prompt, system, json, file);
+    case "anthropic": return anthropic(key, picked || "claude-opus-5", prompt, system, json, file);
   }
 }
 

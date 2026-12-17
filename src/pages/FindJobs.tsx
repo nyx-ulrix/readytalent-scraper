@@ -30,7 +30,6 @@ export function FindPage({ jobs, setJobs, boardJobs, setBoardJobs, state, update
   const terms = state.searchTerms || [];
   const onTerms = terms.filter((t) => t.on).map((t) => t.term);
   const source = () => sourceText(state.profile, state.about || "");
-  const hasKey = !!aiCfg(state).key;
 
   const ai = async (kind: "roles" | "terms" | "target", fn: () => Promise<void>) => {
     setBusy(kind); setErr("");
@@ -74,7 +73,7 @@ export function FindPage({ jobs, setJobs, boardJobs, setBoardJobs, state, update
       <div className="row" style={{ marginTop: 6 }}>
         <span className="small muted">AI suggestions from your resume{(state.roleSuggestions || []).length ? "" : " (press Suggest roles)"}:</span>
         {(state.roleSuggestions || []).map((r) => <button key={r} className="chip" onClick={() => addInterest(r)} title="Add to your roles">+ {r}</button>)}
-        <button className="ghost small" title="Uses AI tokens" disabled={!hasKey || !!busy} onClick={() => { if (aiConfirm(state, "Ask the AI to suggest roles from your resume?")) void suggest(); }}>✦ {busy === "roles" ? "Thinking…" : (state.roleSuggestions || []).length ? "Suggest again" : "Suggest roles"}</button>
+        <button className="ghost small" title="Uses AI tokens" disabled={!!busy} onClick={() => { if (aiConfirm(state, "Ask the AI to suggest roles from your resume?")) void suggest(); }}>✦ {busy === "roles" ? "Thinking…" : (state.roleSuggestions || []).length ? "Suggest again" : "Suggest roles"}</button>
       </div>
 
       <div className="small muted" style={{ marginTop: 10 }}>Looking for one specific job title? Use the <b>Targets</b> tab: the AI writes an example posting and searches for jobs like it.</div>
@@ -103,9 +102,8 @@ export function FindPage({ jobs, setJobs, boardJobs, setBoardJobs, state, update
         <button className="ghost" disabled={!termDraft.trim()} onClick={() => { addTerms(termDraft); setTermDraft(""); }}>Add term</button>
       </div>
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="ghost small" title="Uses AI tokens" disabled={!hasKey || !!busy} onClick={() => { if (aiConfirm(state, "Ask the AI to write search terms from your roles and resume?")) void genTerms(); }}>✦ {busy === "terms" ? "Writing terms…" : terms.length ? "Generate more terms from my roles" : "Generate terms from my roles"}</button>
+        <button className="ghost small" title="Uses AI tokens" disabled={!!busy} onClick={() => { if (aiConfirm(state, "Ask the AI to write search terms from your roles and resume?")) void genTerms(); }}>✦ {busy === "terms" ? "Writing terms…" : terms.length ? "Generate more terms from my roles" : "Generate terms from my roles"}</button>
         {terms.length > 0 && <button className="ghost small" onClick={() => update((s) => ({ ...s, searchTerms: s.searchTerms.map((x) => ({ ...x, on: !onTerms.length })) }))}>{onTerms.length ? "Untick all" : "Tick all"}</button>}
-        {!hasKey && <span className="small muted">Add an AI key in Settings for suggestions; you can still type roles and terms.</span>}
       </div>
 
       <div className="row search-opts">
