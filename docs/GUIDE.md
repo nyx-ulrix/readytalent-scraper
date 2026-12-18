@@ -28,6 +28,10 @@ Step-by-step walkthroughs. For what each screen does, see the [README](../README
 
 **Use it from a phone.** Settings → **Phone and tablet access** shows an address such as `http://192.168.1.20:4242`. Open it on a phone on the same home Wi-Fi.
 
+**Keep jobs fresh automatically.** Settings → **Nightly scrape** → tick **Scrape every night at** and pick a time. Leave AutoResume open (minimised is fine).
+
+**Tailor for several postings at once.** Find jobs → paste several job links at once → each is saved → **✦ Tailor resumes for these N**.
+
 **Export jobs to a spreadsheet.** Any job list → **Export** saves what the filters show as CSV.
 
 ## For developers

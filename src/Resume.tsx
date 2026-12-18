@@ -228,6 +228,7 @@ function StandardPage({ p, onFit, multi = false, maxPages }: { p: Profile; onFit
             <span key={i}>{i > 0 && " • "}<Linkify text={c} phone={c === p.phone} /></span>
           ))}
         </div>
+        {p.availability?.trim() && <div className="contact avail">Available for internship: {p.availability.trim()}</div>}
       </header>
       {p.summary && <Section title="Profile"><p><Linkify text={p.summary} /></p></Section>}
       <StdEntries title="Education" items={p.education} kind="edu" cap={d.bullets} />
@@ -281,6 +282,7 @@ function OtherPage({ p, template, onFit, multi = false, maxPages }: { p: Profile
       <header>
         <h1>{p.name || "Your Name"}</h1>
         <div className="contact">{contact.map((c, i) => <span key={i}><Linkify text={c} phone={c === p.phone} /></span>)}</div>
+        {p.availability?.trim() && <div className="contact avail">Available for internship: {p.availability.trim()}</div>}
       </header>
       {p.summary && <Section title="Summary"><p><Linkify text={p.summary} /></p></Section>}
       {p.skills.length > 0 && (

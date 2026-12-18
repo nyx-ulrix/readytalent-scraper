@@ -3,6 +3,7 @@ import { DEFAULT_META, defaultState, type Job, type Meta, type Profile, type Sta
 import { splitLinks } from "./links";
 import { withStored } from "./limits";
 import type { LatLon } from "./geo";
+import type { Rates } from "./pay";
 
 const KEY = "autoresume";
 const withTimeout = (p: Promise<Response>, ms: number) =>
@@ -27,6 +28,11 @@ function normalize(s: State | null): State {
   if (sp && sp.linkedin === undefined && sp.github === undefined && sp.portfolio === undefined && sp.links) merged.profile = { ...merged.profile, ...splitLinks(sp.links) };
   // One-time switch of older saved state to the new default template.
   if ((s?.defaultsVersion ?? 1) < 2) { merged.template = "standard"; merged.defaultsVersion = 2; }
+  // Version 3: pasted postings go in Saved; ones pasted before that are put there once.
+  if ((merged.defaultsVersion ?? 1) < 3) {
+    const ids = (merged.pasted || []).map((j) => j.id).filter((id) => !merged.saved.includes(id));
+    merged.saved = [...ids, ...merged.saved]; merged.defaultsVersion = 3;
+  }
   // Tailored resumes from before ranking: keep what they showed, store the rest of your details underneath.
   merged.tailored = Object.fromEntries(Object.entries(merged.tailored || {}).map(([id, t]) => [id, withStored(t, merged.profile)]));
   return merged;
@@ -42,9 +48,10 @@ const apply = (s: State, p: Patch): State => (typeof p === "function" ? p(s) : {
  * only its own unsaved changes, so an old copy on one device can never overwrite newer data from another.
  * Devices also pick up other devices' changes when you come back to them (and every 30 s).
  */
-export function useAppState(): [State, (patch: Patch) => void, boolean] {
+export function useAppState(): [State, (patch: Patch) => void, boolean, string] {
   const [state, setState] = useState<State>(defaultState);
   const [ready, setReady] = useState(false);
+  const [saveIssue, setSaveIssue] = useState(""); // why the last save failed ("" once one succeeds)
   const cur = useRef<State>(defaultState);
   const pending = useRef<Patch[]>([]); // changes not yet saved on the laptop
   const timer = useRef<number | undefined>(undefined);
@@ -56,6 +63,7 @@ export function useAppState(): [State, (patch: Patch) => void, boolean] {
     try {
       const r = await fetch("/api/state", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cur.current) });
       if (r.ok) {
+        setSaveIssue("");
         const out = await r.json();
         cur.current = { ...cur.current, _rev: out.rev };
         try { localStorage.setItem(KEY, JSON.stringify(cur.current)); } catch { /* ignore */ }
@@ -67,7 +75,9 @@ export function useAppState(): [State, (patch: Patch) => void, boolean] {
         const latest = await fetchState(5000);
         if (latest) { put({ ...pending.current.reduce(apply, normalize(latest)), _rev: latest._rev }); return flush(); }
       }
-    } catch { /* laptop unreachable: keep the changes */ }
+      const out = await r.json().catch(() => ({}));
+      setSaveIssue(out.error || `the laptop app answered ${r.status}`);
+    } catch { setSaveIssue("the laptop app can't be reached"); }
     schedule(5000);
   };
   useEffect(() => {
@@ -75,7 +85,8 @@ export function useAppState(): [State, (patch: Patch) => void, boolean] {
     const refresh = async () => {
       if (pending.current.length || document.visibilityState === "hidden") return;
       const latest = await fetchState(3000);
-      if (latest && latest._rev !== cur.current._rev && !pending.current.length) put(normalize(latest));
+      // Only a newer copy: one fetched while this window was saving is older than what it just saved.
+      if (latest && Number(latest._rev) > Number(cur.current._rev) && !pending.current.length) put(normalize(latest));
     };
     const iv = window.setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
@@ -83,7 +94,7 @@ export function useAppState(): [State, (patch: Patch) => void, boolean] {
     return () => { window.clearInterval(iv); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (patch: Patch) => { pending.current.push(patch); put(apply(cur.current, patch)); schedule(); };
-  return [state, update, ready];
+  return [state, update, ready, saveIssue];
 }
 
 export async function fetchJobs(): Promise<Job[]> {
@@ -137,4 +148,17 @@ export async function fetchMeta(): Promise<Meta> {
     if (r.ok) { const m: Meta = await r.json(); if (m.employmentTypes?.length || m.programmes?.length) return m; }
   } catch { /* offline */ }
   return DEFAULT_META;
+}
+
+/** Today's exchange rates (SGD per unit of each currency), fetched once per page load from the laptop app's cache. */
+let fxOnce: Promise<Rates> | null = null;
+export function useFx(): Rates {
+  const [rates, setRates] = useState<Rates>({});
+  useEffect(() => {
+    fxOnce ||= fetch("/api/fx").then((r) => (r.ok ? r.json() : { rates: {} })).then((d) => d.rates || {}).catch(() => ({}));
+    let alive = true;
+    fxOnce.then((r) => { if (alive) setRates(r); });
+    return () => { alive = false; };
+  }, []);
+  return rates;
 }

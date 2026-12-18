@@ -9,6 +9,7 @@ AutoResume's desktop app (`electron/main.cjs`) runs a small HTTP server on **por
 | GET | `/api/jobs` | | ReadyTalent jobs (`Job[]`) |
 | GET | `/api/board-jobs` | | LinkedIn / Indeed results (`Job[]`) |
 | GET | `/api/meta` | | `{ employmentTypes, programmes }` copied from the portal |
+| GET | `/api/fx` | | `{ at, updated, rates: { USD: 1.30, … } }` SGD per unit of each currency, cached 12 hours |
 | GET | `/api/info` | | `{ lan: ["http://192.168.x.x:4242", …] }` addresses for phones |
 | POST | `/api/geocode` | `{ queries: string[≤25], region }` | `{ results: { [query]: { lat, lon, label } \| null } }` (OneMap, then Nominatim; cached in `geocache.json`) |
 | POST | `/api/posting` | `{ url }` | `{ job }` read from a job page's published data, no AI |
@@ -31,11 +32,12 @@ Exposed by `electron/preload.cjs` to the laptop window only (phones don't have i
 | Call | What it does |
 |---|---|
 | `openPortal()` | Shows the ReadyTalent window |
-| `scrape()` | Signs in and scrapes ReadyTalent; progress via `onProgress(cb)` |
+| `scrape()` | Signs in and scrapes ReadyTalent (retrying up to 3 times if the portal hangs); returns `{ added, total, applications, markedApplied, markedRejected }`; progress via `onProgress(cb)` |
 | `searchBoards(opts)` / `stopBoards()` | LinkedIn / Indeed search; progress via `onBoardsProgress(cb)` |
 | `showBoardWindow()` | Shows the hidden search window (e.g. for Indeed's check) |
 | `removeBoardJobs(ids)` | Deletes board results |
-| `setCreds(user, pass)` / `getCreds()` | Saves the SIT sign-in encrypted (DPAPI / Keychain); `getCreds` returns only the username |
+| `setCreds(user, pass)` / `getCreds()` | Saves the SIT sign-in encrypted (DPAPI / Keychain); `getCreds` returns only the username and, if SIT rejected the saved password, why |
+| `getAutoScrape()` / `setAutoScrape({ enabled, time })` | The nightly ReadyTalent scrape: on/off, Singapore time `HH:MM`, last run and result |
 | `savePdf(name)` | Prints the current resume or letter to an A4 PDF |
 | `accountTool(tool, action)` | Opens a terminal to install or sign in to Gemini CLI / Claude Code |
 

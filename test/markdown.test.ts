@@ -4,7 +4,7 @@ import { MARKER, fromMarkdown, toMarkdown } from "../src/markdown.ts";
 import type { Profile } from "../src/types.ts";
 
 const p: Profile = {
-  name: "Jane Tan", email: "jane@example.com", phone: "+65 9000 0000", location: "Singapore",
+  name: "Jane Tan", email: "jane@example.com", phone: "+65 9000 0000", location: "Singapore", availability: "May – Aug 2027 (full-time)",
   portfolio: "janetan.dev", linkedin: "https://linkedin.com/in/jane", github: "https://github.com/jane", links: "https://jane.substack.com", summary: "Engineer who ships.",
   skills: ["Python", "React", "C#"],
   education: [{ title: "Bachelor's Degree in Computer Engineering", org: "Singapore Institute of Technology | Engineering", location: "Singapore", dates: "Sept 2025 – Sept 2028", details: ["Systems design"] }],

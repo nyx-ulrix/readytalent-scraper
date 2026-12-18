@@ -14,7 +14,7 @@ type Tab = "jobs" | "find" | "targets" | "saved" | "applied" | "resume" | "detai
 const TAB_LABEL: Record<Tab, string> = { jobs: "Jobs", find: "Find jobs", targets: "Targets", saved: "Saved", applied: "Applied", resume: "Resume", details: "Details", settings: "Settings" };
 
 export default function App() {
-  const [state, update, ready] = useAppState();
+  const [state, update, ready, saveIssue] = useAppState();
   const [tab, setTab] = useState<Tab>("jobs");
   const [jobs, setJobs] = useState<Job[]>([]);
   const [boardJobs, setBoardJobs] = useState<Job[]>([]);
@@ -43,6 +43,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {saveIssue && <div className="status err app-chrome" role="alert" style={{ padding: "6px 16px" }}>Your latest changes aren't saved: {saveIssue}. Retrying every few seconds; keep this page open.</div>}
       <main>
         {tab === "jobs" && <Jobs mode="all" jobs={allJobs} onCleared={reloadJobs} {...common} {...selFor("jobs")} />}
         {tab === "find" && <FindPage jobs={jobs} setJobs={setJobs} boardJobs={boardJobs} setBoardJobs={setBoardJobs} state={state} update={update}

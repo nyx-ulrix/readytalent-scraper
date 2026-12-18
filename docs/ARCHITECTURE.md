@@ -100,6 +100,9 @@ flowchart TB
 | `jobs.json` | ReadyTalent postings | ReadyTalent scrape |
 | `board-jobs.json` | LinkedIn / Indeed results | Search, Clear results |
 | `geocache.json` | Address → coordinates lookups | Distance filter |
+| `fx.json` | Exchange rates (SGD per unit), refreshed every 12 hours | `GET /api/fx` |
+| `autoscrape.json` | Nightly scrape on/off, time, last run and result | Settings → Nightly scrape |
+| `rt-login.json` | Why SIT last rejected the saved password (blocks automatic sign-in until a new one is saved) | ReadyTalent sign-in |
 | `creds.bin` | ReadyTalent sign-in, encrypted with Windows DPAPI or the macOS Keychain | Settings → ReadyTalent sign-in |
 | `meta.json` | The portal's employment-type and programme lists | ReadyTalent scrape |
 
@@ -295,6 +298,7 @@ flowchart LR
 | `test/linkify.test.ts` | Clickable links in PDFs |
 | `test/geo.test.ts` | Distances and place queries |
 | `test/csv.test.ts` | Spreadsheet export escaping |
-| `electron/scrape.test.cjs` | ReadyTalent extraction on a mocked portal |
+| `electron/scrape.test.cjs` | ReadyTalent extraction (jobs and your applications) on a mocked portal |
+| `electron/applications.test.cjs` | Turning ReadyTalent applications into applied / rejected marks |
 
 CI also runs `tsc --noEmit` before building.

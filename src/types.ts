@@ -17,6 +17,8 @@ export type Section = { title: string; entries: Entry[] };
 export type Profile = {
   name: string; email: string; phone: string; location: string;
   /** Header links, each its own field; `links` holds any other links (" · " separated). */
+  /** When you can start and for how long, e.g. "May – Aug 2027 (full-time)". Shown in the resume header. */
+  availability?: string;
   portfolio: string; linkedin: string; github: string; links: string;
   summary: string;
   skills: string[]; experience: Entry[]; education: Entry[]; projects: Entry[]; awards: string[];
@@ -44,6 +46,8 @@ export type State = {
   applied: Record<string, string>;
   /** Applications the user was rejected from: job id -> ISO date (the job also counts as applied). */
   rejected?: Record<string, string>;
+  /** ReadyTalent's own status for each of your applications ("Applied", "Shortlisted", "Offered"…), from the last scrape. */
+  appStatus?: Record<string, string>;
   /** Jobs you marked "Not currently hiring": job id -> ISO date. */
   notHiring?: Record<string, string>;
   /** When each tailored resume / cover letter was last generated: "resume:<jobId>" | "letter:<jobId>" -> ISO date. */
@@ -74,6 +78,7 @@ export type State = {
   /** Skill filters (lower-cased): jobs must list every "want" skill and none of the "avoid" ones. */
   skillsWant: string[]; skillsAvoid: string[];
 };
+export type AutoScrape = { enabled: boolean; time: string; lastAt?: string; lastResult?: string };
 export type Meta = { employmentTypes: string[]; programmes: string[] };
 /** Shown until the first scrape replaces them with the portal's exact dropdown lists. Types from the RT2 Student User Guide; programmes from SIT's public programme list in the portal's naming style. */
 export const DEFAULT_META: Meta = {
@@ -126,8 +131,8 @@ export const DEFAULT_META: Meta = {
   ],
 };
 export const emptyEntry = (): Entry => ({ title: "", org: "", dates: "", details: [] });
-export const emptyProfile: Profile = { name: "", email: "", phone: "", location: "", portfolio: "", linkedin: "", github: "", links: "", summary: "", skills: [], experience: [], education: [], projects: [], awards: [], sections: [], additional: [] };
-export const defaultState: State = { profile: emptyProfile, provider: "gemini", geminiKey: "", openaiKey: "", qwenKey: "", anthropicKey: "", models: { gemini: "", openai: "", qwen: "", anthropic: "" }, about: "", applied: {}, generatedAt: {}, knownSkills: [], omitSkills: [], warnTokens: true, near: { place: "", km: 10 }, interests: [], roleSuggestions: [], searchTerms: [], pasted: [], targets: [], listFilters: {}, boardSearch: { location: "Singapore", linkedin: true, indeed: true, perTerm: 10, days: 14, jobTypes: [], workplace: [], levels: [], companyInclude: "", companyExclude: "" }, template: "standard", defaultsVersion: 2, tailored: {}, covers: {}, keywords: {}, saved: [], employmentType: "", course: "", skillsWant: [], skillsAvoid: [] };
+export const emptyProfile: Profile = { name: "", email: "", phone: "", location: "", availability: "", portfolio: "", linkedin: "", github: "", links: "", summary: "", skills: [], experience: [], education: [], projects: [], awards: [], sections: [], additional: [] };
+export const defaultState: State = { profile: emptyProfile, provider: "gemini", geminiKey: "", openaiKey: "", qwenKey: "", anthropicKey: "", models: { gemini: "", openai: "", qwen: "", anthropic: "" }, about: "", applied: {}, generatedAt: {}, knownSkills: [], omitSkills: [], warnTokens: true, near: { place: "", km: 10 }, interests: [], roleSuggestions: [], searchTerms: [], pasted: [], targets: [], listFilters: {}, boardSearch: { location: "Singapore", linkedin: true, indeed: true, perTerm: 10, days: 14, jobTypes: [], workplace: [], levels: [], companyInclude: "", companyExclude: "" }, template: "standard", defaultsVersion: 3, tailored: {}, covers: {}, keywords: {}, saved: [], employmentType: "", course: "", skillsWant: [], skillsAvoid: [] };
 export const profileText = (p: Profile) =>
   [p.summary, p.skills.join(" "), ...[...p.experience, ...p.education, ...p.projects, ...(p.sections || []).flatMap((s) => s.entries)].flatMap((e) => [e.title, e.org, ...e.details]), ...p.awards, ...(p.additional || [])].join("\n");
 export const isDesktop = () => typeof window !== "undefined" && !!window.desktop;
@@ -135,7 +140,7 @@ declare global {
   interface Window {
     desktop?: {
       openPortal: () => Promise<void>;
-      scrape: () => Promise<{ added: number; total: number }>;
+      scrape: () => Promise<{ added: number; total: number; applications?: number; markedApplied?: number; markedRejected?: number }>;
       savePdf: (name: string) => Promise<boolean>;
       searchBoards: (opts: { terms: string[] } & State["boardSearch"]) => Promise<{ found: number; added: number; total: number; errors: string[]; ids?: string[] }>;
       stopBoards: () => Promise<void>;
@@ -144,7 +149,9 @@ declare global {
       accountTool: (tool: "gemini-cli" | "claude-code", action: "install" | "login") => Promise<void>;
       onBoardsProgress: (cb: (p: { msg: string; done?: number; total?: number }) => void) => () => void;
       setCreds: (user: string, pass: string) => Promise<{ user: string }>;
-      getCreds: () => Promise<{ user: string }>;
+      getCreds: () => Promise<{ user: string; rejected?: string }>;
+      getAutoScrape: () => Promise<AutoScrape>;
+      setAutoScrape: (v: Partial<Pick<AutoScrape, "enabled" | "time">>) => Promise<AutoScrape>;
       onProgress: (cb: (p: { i: number; n: number; msg?: string }) => void) => () => void;
     };
   }

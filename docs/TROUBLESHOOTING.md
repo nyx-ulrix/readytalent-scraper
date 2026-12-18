@@ -14,6 +14,12 @@
 
 **ReadyTalent asks me to sign in every time.** By design: the portal window uses an in-memory session. Your saved SIT login fills it in. If sign-in needs MFA or the password changed, the window appears so you can finish; press Scrape again afterwards.
 
+**Settings says SIT rejected the saved password.** The last sign-in failed with that password, so AutoResume stopped using it to avoid locking your SIT account. Save the right password in Settings → ReadyTalent sign-in; that clears the warning.
+
+**The nightly scrape didn't run.** It runs only while AutoResume is open (on Windows closing the window quits it), needs a saved sign-in, and catches up if the app opens within 30 minutes of the set time.
+
+**Pay in another currency shows no S$ figure.** Today's exchange rates couldn't be fetched (offline). The last rates fetched are reused when there are any; otherwise pay is compared as written.
+
 **Indeed shows only short summaries.** Indeed keeps full descriptions behind a human check, and AutoResume doesn't work around it. Open the job link or paste its text.
 
 **A pasted link gives nothing.** The site is behind a bot check or doesn't publish job data. Copy the posting's text and use **✦ Add with AI** or **Add without AI**.

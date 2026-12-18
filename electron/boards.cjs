@@ -287,9 +287,39 @@ function publicUrl(raw) {
   return u.href;
 }
 
+/** iCIMS career sites show the posting in a frame; its own address (in_iframe=1) has the posting and its data. */
+function frameUrl(url) {
+  const u = new URL(url);
+  if (u.hostname.endsWith(".icims.com") && /\/jobs\/\d+/.test(u.pathname)) u.searchParams.set("in_iframe", "1");
+  return u.href;
+}
+
+/** The schema.org JobPosting in a page's HTML, fetched without a browser; null if there is none. */
+async function downloadedLd(url) {
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0 Safari/537.36" }, signal: AbortSignal.timeout(15000) });
+    const html = await r.text();
+    for (const m of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const j = JSON.parse(m[1]);
+        const hit = [].concat(j, (j && j["@graph"]) || []).find((x) => x && [].concat(x["@type"]).includes("JobPosting"));
+        if (hit) return hit;
+      } catch { /* not JSON */ }
+    }
+  } catch { /* unreachable: keep what the browser saw */ }
+  return null;
+}
+/** A posting's HTML description as plain text with line breaks and "- " bullets (like POSTING's text()). */
+const htmlText = (h) => String(h || "")
+  .replace(/<li[^>]*>/gi, "\n- ").replace(/<\/(p|div|h\d|ul|ol|li)>|<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'")
+  .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+  .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+
 /** Map what the page gave us to a Job (fields the renderer's Job type expects). */
 function postingJob(url, p, dictionary) {
-  const ld = p.ld || {};
+  // iCIMS fills fields it has no value for with "UNAVAILABLE".
+  const ld = JSON.parse(JSON.stringify(p.ld || {}), (_k, v) => (v === "UNAVAILABLE" ? "" : v));
   const li = p.li || {};
   const crit = Object.fromEntries((li.criteria || []).filter(([k]) => k));
   const siteSuffix = / *[|\-–—] *[^|\-–—]*$/; // "Engineer | Acme Careers" -> "Engineer"
@@ -298,14 +328,17 @@ function postingJob(url, p, dictionary) {
   // "Job Application for Account Executive at Anthropic" -> Anthropic, when the page names no hiring organisation.
   // Hosted career pages name the company in the link: job-boards.greenhouse.io/anthropic/jobs/1 -> Anthropic.
   const { hostname, pathname } = new URL(url);
-  const slug = /(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com)$/.test(hostname) ? pathname.split("/")[1] || "" : "";
-  const company = (typeof org === "string" ? org : (org && org.name) || "") || li.company || ((String(p.pageTitle || "").match(/\bat\s+([^|–—]+?)\s*(?:[|–—]|$)/) || [])[1] || "").trim()
+  const slug = /(greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com)$/.test(hostname) ? pathname.split("/")[1] || ""
+    // iCIMS: ur-hiringportal-amd.icims.com -> AMD
+    : hostname.endsWith(".icims.com") ? ((s) => (s.length <= 4 ? s.toUpperCase() : s))(hostname.split(".")[0].split("-").pop() || "") : "";
+  const company = (typeof org === "string" ? org : (org && org.name) || "") || (hostname.endsWith(".icims.com") && slug) || li.company || ((String(p.pageTitle || "").match(/\bat\s+([^|–—]+?)\s*(?:[|–—]|$)/) || [])[1] || "").trim()
     || slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   const location = [].concat(ld.jobLocation || []).map(place).filter(Boolean).join(" · ") || li.location || "";
   const description = p.ldText || li.description || String(p.text || "").slice(0, 20000).trim();
   const requirements = [textOf(ld.qualifications), textOf(ld.skills), textOf(ld.experienceRequirements), textOf(ld.educationRequirements)]
     .map(stripHtml).filter(Boolean).join("\n") || Object.entries(crit).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
-  const employment = [...new Set([].concat(ld.employmentType || []).map((e) => LD_EMP[String(e).toUpperCase()] || String(e)))].join(", ") || crit["Employment type"] || "";
+  const employment = [...new Set([].concat(ld.employmentType || []).filter((e) => !/^other$/i.test(e)).map((e) => LD_EMP[String(e).toUpperCase()] || String(e)))].join(", ")
+    || crit["Employment type"] || (/\bintern(ship)?\b/i.test(title) ? "Internship" : "");
   const workplace = /TELECOMMUTE/i.test(String(ld.jobLocationType || "")) ? "Remote" : workFrom(`${title} ${location}`);
   const now = new Date().toISOString();
   return {
@@ -321,6 +354,12 @@ function postingJob(url, p, dictionary) {
 async function scrapePosting(rawUrl, dictionary) {
   const url = publicUrl(String(rawUrl || "").trim());
   const id = linkedinId(url);
+  if (!id) {
+    // Most career sites put the posting's data in the page itself: read that directly (about a second)
+    // before opening the page in a browser (several seconds).
+    const ld = await downloadedLd(frameUrl(url));
+    if (ld && ld.title && htmlText(ld.description).length > 200) return postingJob(url, { ld, ldText: htmlText(ld.description), li: {}, text: "" }, dictionary);
+  }
   const { wc, code } = await load(id ? `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}` : url);
   if (code === 429) throw new Error("The site is rate-limiting right now. Try again in a minute, or paste the posting's text.");
   await wait(id ? 300 : 2500); // let the page's scripts render the posting
@@ -351,5 +390,5 @@ module.exports = {
   showBoardWindow: () => { const w = boardWindow(); w.show(); w.focus(); },
   /** Close the hidden job-board window (when the main window closes, so nothing keeps running unseen). */
   closeBoardWindow: () => { if (win && !win.isDestroyed()) win.destroy(); },
-  _test: { skillsIn, indeedHost, passes, workFrom, empKey, postingJob, salaryText, linkedinId, publicUrl },
+  _test: { frameUrl, skillsIn, indeedHost, passes, workFrom, empKey, postingJob, salaryText, linkedinId, publicUrl },
 };

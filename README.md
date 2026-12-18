@@ -11,8 +11,10 @@ Full recording: [docs/media/autoresume-demo.mp4](docs/media/autoresume-demo.mp4)
 | Jobs | A job with ATS keywords | Find jobs |
 | --- | --- | --- |
 | ![Jobs list](docs/media/01-jobs.png) | ![Job detail](docs/media/02-job-detail.png) | ![Find jobs](docs/media/03-find-jobs.png) |
-| **Targets** | **Resume (A4)** | **Settings (your own AI key)** |
-| ![Targets](docs/media/04-targets.png) | ![Resume](docs/media/05-resume.png) | ![Settings](docs/media/07-settings.png) |
+| **Pay in another currency, shown in SGD** | **ReadyTalent's own application status** | **Targets** |
+| ![Foreign pay converted to SGD](docs/media/02b-foreign-pay.png) | ![Applied job tagged Shortlisted](docs/media/08-applied-status.png) | ![Targets](docs/media/04-targets.png) |
+| **Resume (A4) with availability** | **Details** | **Settings: nightly scrape** |
+| ![Resume](docs/media/05-resume.png) | ![Details](docs/media/06-details.png) | ![Settings](docs/media/07-settings.png) |
 
 Screenshots use a made-up demo profile ("Alex Tan") and made-up jobs.
 
@@ -23,6 +25,10 @@ Screenshots use a made-up demo profile ("Alex Tan") and made-up jobs.
 - **Grounded AI:** the AI may only use facts from your resume and your own notes; a fact-check pass and fixed rules undo invented numbers, skills and employers.
 - **Bring your own AI:** your own key for Gemini, OpenAI, Qwen, Claude or Perplexity, or your own Gemini CLI / Claude Code sign-in. No key ships with the app.
 - **Job tracking:** save, applied, rejected, not hiring, not interested; filters by pay, skills, programme, distance (OneMap / OpenStreetMap); CSV export.
+- **Synced with ReadyTalent:** each scrape also reads your ReadyTalent applications, marks those jobs applied (or rejected) and tags them with ReadyTalent's own status, e.g. "Shortlisted".
+- **Nightly scrape:** optional daily ReadyTalent scrape at a time you pick, while the app is open.
+- **Pay in any currency:** US$, RM, €, £, ₹ and more are converted to SGD a month at today's rate for filtering, sorting and export.
+- **Closing soon:** with no job open, the jobs closing soonest are listed so you know what to apply to next.
 - **Targets:** type a job title, get an example posting, search terms and a "most like this" ranking.
 - **Phone and tablet:** the same UI over your home Wi-Fi, synced with the laptop.
 
@@ -81,11 +87,15 @@ On a Mac, closing the window does not quit AutoResume, so a tablet can still con
 - The jobs found are kept under that title, with their full details, in the Targets tab (pick the title from the dropdown).
 - **Your ranking (Details tab):** drag ⠿ to order projects, experience, other entries and sections (#1 is what you most want to showcase); tailored resumes prefer your higher-ranked ones when they're relevant enough. Tick **Only if very relevant** on entries you don't find impressive: they're left out unless they closely match the job, and your base resume shows everything.
 - **Update your details (Details tab):** add what's new from a newer resume, your portfolio or LinkedIn page, or pasted text. Nothing you already have is removed or reworded; new jobs, projects, bullet points and skills are added below yours, and **Undo** puts everything back.
-- **Applied and rejected:** mark a job applied, and later rejected; lists tag them and the filter shows applications still waiting to hear or rejected.
+- **Applied and rejected:** mark a job applied, and later rejected; lists tag them and the filter shows applications still waiting to hear or rejected. Scraping ReadyTalent also marks jobs you applied to there (and rejections) and shows ReadyTalent's status, such as **Shortlisted** or **Offered**, on the tag. Marks are only added, never removed.
+- **Nightly scrape (Settings):** tick **Scrape every night at** and pick a Singapore time. It runs while AutoResume is open, using your saved sign-in. If SIT rejects the saved password, AutoResume stops trying it (so your SIT account isn't locked) and Settings says so until you save the right one.
+- **Pay in other currencies:** pay quoted in another currency shows "≈ S$… / month" next to it, using today's exchange rate (open.er-api.com, cached for 12 hours). The minimum-pay filter, pay sort and CSV export (a "Pay (SGD / month)" column) all use SGD.
+- **Closing soon and fetched dates:** with no job open, the right side lists the jobs closing soonest; each job shows when AutoResume first fetched it.
+- **Availability (Details tab):** fill in **Available for internship** (e.g. "May – Aug 2027 (full-time)") and it appears under your contact line on resumes, and cover letters mention it.
 - **Not interested / Clear results (Jobs tab):** ✕ on a job row (or ✕ Not interested) hides a job for good (Filters → Show removed brings it back). **Clear results…** deletes scraped results from all sources or just ReadyTalent, LinkedIn or Indeed, always keeping jobs you saved, applied to, pasted, or made a resume or letter for.
 - **Export:** the **Export** button on any job list saves the jobs your filters show as a CSV spreadsheet (Excel / Google Sheets).
 - **Filters are remembered:** each job list keeps its filters, search text and sort between sessions.
-- **Paste a job posting (Find jobs tab):** paste a link to a posting (LinkedIn, MyCareersFuture, company career pages and most job sites) and it is read and saved straight away, no AI: title, company, pay, location, job type, deadline, description and skills. Or paste a posting's text and press **✦ Add with AI**, or **Add without AI** with a title you type. Pasted jobs sit with your Search results and work like any other job. Links are read by the laptop app (also when you paste on the tablet); sites behind a bot check are not worked around, so copy the text instead.
+- **Paste a job posting (Find jobs tab):** paste a link to a posting (LinkedIn, MyCareersFuture, company career pages and most job sites) and it is read and saved straight away, no AI: title, company, pay, location, job type, deadline, description and skills. Paste several links at once (one per line, or a table copied from a spreadsheet) and each is read and saved, with **✦ Tailor resumes for these N** to tailor them all in one go. Or paste a posting's text and press **✦ Add with AI**, or **Add without AI** with a title you type. Pasted jobs go into **Saved** and work like any other job. Links are read by the laptop app (also when you paste on the tablet); sites behind a bot check are not worked around, so copy the text instead.
 - **On any job:**
   - ✦ **ATS keywords** lists what the job asks for. Tap a keyword once for "I have this" or twice for "leave out".
   - ✦ **Tailor resume** and ✦ **Cover letter** write versions for that job; you stay on the job page.
@@ -190,6 +200,7 @@ What AutoResume runs on, what it connects to, and what each needs. Nothing else 
 | Perplexity | `api.perplexity.ai` | API key | " |
 | Gemini, signed in with Google | **Gemini CLI** on the laptop (`npm install -g @google/gemini-cli`), Google's servers | Your Google account (free daily quota) | " |
 | Claude, signed in with your Claude account | **Claude Code** on the laptop, Anthropic's servers | Your Claude Pro/Max plan | " |
+| Exchange rates (open.er-api.com) | `open.er-api.com/v6/latest/SGD` | Converts pay in other currencies to SGD | No account; cached 12 hours |
 | OpenRouter public price list | `openrouter.ai/api/v1/models` | Shows model prices in Settings | No account; optional |
 
 **Building and releasing**

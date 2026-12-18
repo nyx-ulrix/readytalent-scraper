@@ -3,6 +3,7 @@
  * Uses the portal's own AWS gateway (`amazonUrl`) exactly like its search page does:
  *   LoadJobDetailsStudentDashboard / LoadPartTimeJobDetailsStudentDashboard -> list
  *   LoadJobDetailsForStudent -> description, requirements, skill set, pay
+ *   GetManageApplicationsForStudents -> your applications and their status (the My Applications page)
  * Must be self-contained: no closures over Node scope.
  */
 async function scrapeInPage(knownIds) {
@@ -17,7 +18,8 @@ async function scrapeInPage(knownIds) {
 
   const call = async (param) => {
     const token = localStorage.getItem("apitoken") || sessionStorage.getItem("apitoken") || "";
-    const r = await fetch(base + param, { method: "POST", headers: token ? { apitoken: token } : {} });
+    // A request ReadyTalent never answers would hang the whole scrape; give each one 30 s.
+    const r = await fetch(base + param, { method: "POST", headers: token ? { apitoken: token } : {}, signal: AbortSignal.timeout(30000) });
     const t = r.headers.get("apitoken");
     if (t) { localStorage.setItem("apitoken", t); sessionStorage.setItem("apitoken", t); }
     const text = await r.text();
@@ -74,7 +76,7 @@ async function scrapeInPage(knownIds) {
     const id = r.sit_employmentlistingid;
     let sess = r._sit_employmentsessionid_value;
     if (!sess) {
-      const s = await call(`requestname=GetEmploymentListingById&jobId=${id}&select=_sit_employmentsessionid_value`);
+      const s = await call(`requestname=GetEmploymentListingById&jobId=${id}&select=_sit_employmentsessionid_value`).catch(() => null);
       sess = (s && s._sit_employmentsessionid_value) || "";
     }
     let d = r;
@@ -104,6 +106,27 @@ async function scrapeInPage(knownIds) {
       scrapedAt: new Date().toISOString(),
     });
   }
-  return { jobs: out, activeIds: [...seen], meta };
+  // Your applications, as the My Applications page loads them. That page joins its parameters with a literal
+  // "&amp;" (an escaping quirk in its template), so if plain "&" gets nothing back, ask exactly as it does.
+  const applications = [];
+  const contactId = sessionStorage.getItem("ContactId") || localStorage.getItem("ContactId") || "";
+  if (contactId) {
+    const appAccess = userType === "Alumni" ? "<filter type='and'><condition attribute='sit_limitedfullaccess' operator='eq' value='2' /></filter > " : "";
+    const ask = (sep) => call(["requestname=GetManageApplicationsForStudents", `ContactId=${contactId}`, `accessLevelCondition=${appAccess}`, `loginaccessType=${userType}`].join(sep));
+    let apps = await ask("&").catch(() => null);
+    if (!Array.isArray(apps)) apps = await ask("&amp;").catch(() => null);
+    for (const a of Array.isArray(apps) ? apps : []) {
+      if (!a._sit_employmentlisting_value) continue;
+      applications.push({
+        jobId: a._sit_employmentlisting_value,
+        status: fmt(a, "sit_applicationstatus"),
+        appliedAt: a.sit_dateapplied || "",
+        title: fmt(a, "_sit_employmentlisting_value"),
+        company: fmt(a, "_sit_company_value"),
+        type: fmt(a, "_sit_employmenttype_value"),
+      });
+    }
+  }
+  return { jobs: out, activeIds: [...seen], meta, applications };
 }
 module.exports = scrapeInPage;
