@@ -53,6 +53,13 @@ main { flex: 1; overflow: auto; }
 progress.loading { width: 100%; height: 6px; accent-color: var(--accent, #2563eb); }
 progress.loading.inline { width: 90px; margin-right: 8px; vertical-align: middle; }
 .targets-page .jobs { grid-template-rows: auto 1fr; }
+/* The target's posting, key skills and search terms are shown whole, not in a short box that cuts them off:
+   the page scrolls instead, and the job list and details below keep a full screen's height. */
+.search-page.targets-page { height: auto; }
+.search-page.targets-page .jobs { height: auto; grid-template-rows: auto calc(100dvh - 70px); }
+.search-page.targets-page .search-panel { max-height: none; overflow: visible; }
+.targets-page .target-posting { max-height: none; }
+.targets-page .jobs > .list, .targets-page .jobs > .detail, .targets-page .jobs > .empty { min-height: 0; overflow: auto; }
 /* Ticked / unticked search terms */
 .term-group { margin-top: 4px; }
 .term-group > summary { cursor: pointer; font-weight: 400; }
@@ -121,6 +128,15 @@ button.small { padding: 3px 9px; font-size: 12px; }
 @media (max-width: 900px) { .search-page .jobs.has-sel > .search-panel { display: none; } }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
 .empty { padding: 40px 24px; color: var(--muted); max-width: 520px; }
+/* No job open: what closes soonest (same list look as the job list) */
+.overview { overflow: auto; }
+.overview h2 { font-size: 14px; color: var(--fg); margin: 20px 0 6px; }
+.soon { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+.soon li + li { border-top: 1px solid var(--line); }
+.soon-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: left; background: transparent; color: var(--fg); border: 0; border-radius: 0; padding: 9px 12px; }
+.soon-row:hover { background: var(--soft); }
+.soon-c { display: block; font-size: 12px; color: var(--muted); }
+.soon-d { text-align: right; white-space: nowrap; }
 .back { display: none; }
 @media (max-width: 900px) {
   .jobs { grid-template-columns: 1fr; }
@@ -234,6 +250,7 @@ button.icon { display: inline-flex; align-items: center; justify-content: center
 .page header { margin-bottom: 8pt; }
 .page h1 { font-size: 22pt; margin: 0; letter-spacing: .01em; }
 .page .contact { font-size: 9.5pt; color: #333; margin-top: 3pt; display: flex; flex-wrap: wrap; gap: 0 10pt; }
+.page .contact.avail { margin-top: 1pt; }
 .page h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .08em; margin: 11pt 0 4pt; padding-bottom: 2pt; border-bottom: 1px solid #111; }
 .page p { margin: 0 0 4pt; }
 .page ul { margin: 2pt 0 4pt; padding-left: 14pt; }

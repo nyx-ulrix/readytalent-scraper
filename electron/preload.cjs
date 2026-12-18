@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld("desktop", {
   savePdf: (name) => ipcRenderer.invoke("pdf:save", name),
   setCreds: (user, pass) => ipcRenderer.invoke("creds:set", { user, pass }),
   getCreds: () => ipcRenderer.invoke("creds:get"),
+  getAutoScrape: () => ipcRenderer.invoke("autoscrape:get"),
+  setAutoScrape: (v) => ipcRenderer.invoke("autoscrape:set", v),
   searchBoards: (opts) => ipcRenderer.invoke("boards:search", opts),
   stopBoards: () => ipcRenderer.invoke("boards:stop"),
   showBoardWindow: () => ipcRenderer.invoke("boards:window"),

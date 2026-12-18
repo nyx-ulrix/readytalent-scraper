@@ -63,11 +63,11 @@ export function mergeProfile(cur: Profile, inc: Partial<Profile>): { profile: Pr
   }
   const awards = [...cur.awards];
   for (const a of inc.awards || []) if (isNew(awards, a, 0.8)) { awards.push(a.trim()); n.other++; }
-  const fill = (k: "name" | "email" | "phone" | "location" | "portfolio" | "linkedin" | "github" | "links" | "summary") => cur[k] || (inc[k] || "").trim();
+  const fill = (k: "name" | "email" | "phone" | "location" | "availability" | "portfolio" | "linkedin" | "github" | "links" | "summary") => cur[k] || (inc[k] || "").trim();
   return {
     profile: {
       ...cur,
-      name: fill("name"), email: fill("email"), phone: fill("phone"), location: fill("location"),
+      name: fill("name"), email: fill("email"), phone: fill("phone"), location: fill("location"), availability: fill("availability"),
       portfolio: fill("portfolio"), linkedin: fill("linkedin"), github: fill("github"), links: fill("links"), summary: fill("summary"),
       skills,
       experience: mergeEntries(cur.experience, inc.experience || [], n),

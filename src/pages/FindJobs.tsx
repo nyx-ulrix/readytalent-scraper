@@ -4,6 +4,7 @@ import { generateSearchTerms, readPosting, suggestRoles, sourceText } from "../a
 import { DEFAULT_META, defaultState, isDesktop, type Job, type Meta, type State } from "../types";
 import { aiCfg, type Update, aiConfirm, LINK } from "../appShared";
 import { confirmDelete, Progress, ChipInput } from "../ui/common";
+import { jobAi, taskOf } from "../jobTasks";
 
 /**
  * LinkedIn / Indeed search. The AI suggests roles and writes search terms, but nothing is scraped
@@ -178,7 +179,10 @@ export function ReadyTalentScrape({ jobs, setJobs, state, update, onView }: { jo
       const r = await window.desktop!.scrape();
       setJobs(await fetchJobs());
       setMeta(await fetchMeta());
-      setStatus(`Done: ${r.added} new, ${r.total} total.`);
+      const marked = [r.markedApplied ? `${r.markedApplied} marked applied` : "", r.markedRejected ? `${r.markedRejected} marked rejected` : ""].filter(Boolean).join(", ");
+      setStatus(`Done: ${r.added} new, ${r.total} total.${r.applications !== undefined ? ` ${r.applications} applications on ReadyTalent${marked ? `: ${marked}` : ", all marked already"}.` : ""}`);
+      // The laptop app wrote the marks into your saved state; fetch it now rather than at the next 30 s refresh.
+      if (marked) window.dispatchEvent(new Event("focus"));
     } catch (e) { setStatus((e as Error).message.replace(/^Error invoking remote method '[^']+': Error: /, "")); }
     setBusy(false); setProg(null);
   };
@@ -210,8 +214,11 @@ export function ReadyTalentScrape({ jobs, setJobs, state, update, onView }: { jo
 
 /**
  * Paste a job posting to keep it with your jobs and tailor for it. A link is read and saved straight away
- * (no AI); pasted text can be read with the AI or saved as it is with a title you type.
+ * (no AI); pasted text can be read with the AI or saved as it is with a title you type. Several links at once
+ * (one per line, or a table copied from anywhere) are each read and saved, with one button to tailor for all.
  */
+const linksIn = (t: string) => [...new Set(t.match(/https?:\/\/[^\s|<>"')\]]+/gi) || [])];
+
 export function PastePosting({ state, update, onView }: { state: State; update: Update; onView: (j?: Job) => void }) {
   const [last, setLast] = useState<Job | null>(null);
   const [text, setText] = useState("");
@@ -220,9 +227,12 @@ export function PastePosting({ state, update, onView }: { state: State; update: 
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
-  /** Save (a link read twice replaces its earlier copy) and open it. */
+  const [batch, setBatch] = useState<Job[]>([]); // the postings from the last several-links paste
+  /** Keep a pasted posting (a link read twice replaces its earlier copy) and put it in Saved. */
+  const keep = (j: Job) => update((s) => ({ ...s, pasted: [j, ...(s.pasted || []).filter((x) => x.id !== j.id)], saved: s.saved.includes(j.id) ? s.saved : [j.id, ...s.saved] }));
+  /** Keep it and open it. */
   const save = (j: Job) => {
-    update((s) => ({ ...s, pasted: [j, ...(s.pasted || []).filter((x) => x.id !== j.id)] }));
+    keep(j);
     setText(""); setTitle(""); setCompany(""); setErr("");
     setLast(j);
   };
@@ -245,20 +255,63 @@ export function PastePosting({ state, update, onView }: { state: State; update: 
       setNote(`Saved "${j.title}"${j.company ? ` at ${j.company}` : ""}.`);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
+  const fromLinks = async (list: string[]) => {
+    setErr(""); setNote(""); setBatch([]);
+    const got: Job[] = [], failed: string[] = [];
+    setText(""); setLast(null);
+    for (const [i, link] of list.entries()) {
+      setBusy(`Reading link ${i + 1} of ${list.length}…`);
+      try {
+        const j = await scrapePosting(link);
+        got.push(j);
+        // Saved as soon as it's read, so leaving the page part-way keeps the ones already done.
+        keep(j);
+      } catch (e) { failed.push(`${link}: ${(e as Error).message}`); }
+    }
+    setBusy(""); setBatch(got);
+    if (got.length) setNote(`Saved ${got.length} of ${list.length} postings (they're in the Saved tab).`);
+    if (failed.length) setErr(`Couldn't read ${failed.length}:\n${failed.join("\n")}`);
+  };
+  const tailorAll = async () => {
+    setErr(""); setNote("");
+    const failed: string[] = [];
+    for (const [i, j] of batch.entries()) {
+      setBusy(`Tailoring resume ${i + 1} of ${batch.length}…`);
+      await jobAi("resume", j, state, update);
+      if (taskOf(j.id).error) failed.push(`${j.title}: ${taskOf(j.id).error}`);
+    }
+    setBusy("");
+    setNote(`Tailored ${batch.length - failed.length} of ${batch.length} resumes. Open each job (Jobs tab, Pasted) or the Resume tab to see them.`);
+    if (failed.length) setErr(failed.join("\n"));
+  };
   const withAi = async () => {
     setErr(""); setNote(""); setBusy("Reading the posting…");
     try { fromText(await readPosting(aiCfg(state), text), text); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
   const isLink = LINK.test(text.trim());
+  const links = linksIn(text);
   return (
     <section className="find-section">
       <h2>Paste a job posting <span className="small muted" style={{ fontWeight: 400 }}>· from any site{(state.pasted || []).length ? ` · ${(state.pasted || []).length} pasted` : ""}</span></h2>
       <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-        <textarea rows={5} value={text} disabled={!!busy} placeholder="Paste a link to a job posting (saved straight away, no AI), or the posting's whole text"
+        <textarea rows={5} value={text} disabled={!!busy} placeholder="Paste links to job postings (saved straight away, no AI; several at once works too), or a posting's whole text"
           onChange={(e) => { setText(e.target.value); setNote(""); }}
-          onPaste={(e) => { const t = e.clipboardData.getData("text").trim(); if (LINK.test(t) && !text.trim()) { e.preventDefault(); setText(t); void fromLink(t); } }} />
-        {isLink ? (
+          onPaste={(e) => {
+            // Pasted links are saved at once, a list or table of them too; a posting's text that merely mentions a link is not.
+            const t = e.clipboardData.getData("text").trim(), found = linksIn(t);
+            if (!found.length || busy) return;
+            const lines = t.split("\n").filter((l) => /[a-z]{3}/i.test(l));
+            if (lines.filter((l) => linksIn(l).length).length * 2 < lines.length) return;
+            e.preventDefault();
+            if (found.length === 1) { setText(found[0]); void fromLink(found[0]); } else void fromLinks(found);
+          }} />
+        {links.length > 1 ? (
+          <div className="row">
+            <button disabled={!!busy} onClick={() => void fromLinks(links)}>{busy || `Add ${links.length} postings`}</button>
+            <span className="small muted">Each link is read and saved; no AI is used.</span>
+          </div>
+        ) : isLink ? (
           <div className="row">
             <button className="ghost" disabled={!!busy} onClick={() => void fromLink(text.trim())}>{busy || "Read link again"}</button>
           </div>
@@ -274,9 +327,15 @@ export function PastePosting({ state, update, onView }: { state: State; update: 
             </div>
           </>
         ) : null}
-        {busy && <Progress label={busy.replace(/…$/, "")} expectMs={busy.startsWith("Reading the link") ? 6000 : 12000} />}
+        {busy && <Progress label={busy.replace(/…$/, "")} expectMs={busy.startsWith("Reading") ? 6000 : busy.startsWith("Tailoring") ? 60000 : 12000} />}
+        {batch.length > 0 && !busy && (
+          <div className="row">
+            <button title="Uses AI tokens" onClick={() => { if (aiConfirm(state, `Tailor your resume for all ${batch.length} postings? Each one extracts ATS keywords, then runs a draft and a fact-check pass.`)) void tailorAll(); }}>✦ Tailor resumes for these {batch.length}</button>
+            <span className="small muted">{batch.map((j) => j.title).join(" · ")}</span>
+          </div>
+        )}
         {note && <div className="status" style={{ color: "var(--ok)" }}>{note}{last && <> <button className="ghost small" onClick={() => onView(last)}>View in Jobs</button></>}</div>}
-        {err && <div className="status err">{err}</div>}
+        {err && <div className="status err" style={{ whiteSpace: "pre-line" }}>{err}</div>}
       </div>
     </section>
   );

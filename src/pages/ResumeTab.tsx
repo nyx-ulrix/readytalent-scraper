@@ -75,15 +75,18 @@ export function ResumeTab({ state, update, jobs, doc, setDoc, openJob }: {
   const job = jobs.find((x) => x.id === jobId);
   const label = (id: string) => { const j = jobs.find((x) => x.id === id); return j ? `${j.title} — ${j.company}` : "A job no longer in your lists"; };
   // The header always comes from your current details, so every tailored version (old or new) shows them.
-  const { name, email, phone, location, portfolio, linkedin, github, links } = state.profile;
+  const { name, email, phone, location, availability, portfolio, linkedin, github, links } = state.profile;
   const tailoredVersion = jobId ? state.tailored[jobId] : undefined;
-  const profile = tailoredVersion ? { ...tailoredVersion, name, email, phone, location, portfolio, linkedin, github, links } : state.profile;
+  const profile = tailoredVersion ? { ...tailoredVersion, name, email, phone, location, availability, portfolio, linkedin, github, links } : state.profile;
   const letter = jobId ? state.covers[jobId] || "" : "";
   /** Edits go straight into the version being viewed: the tailored copy, or your base details. */
   const editVersion = (patch: Partial<Profile>) => update((s) => (tailoredVersion
     ? { ...s, tailored: { ...s.tailored, [jobId]: { ...s.tailored[jobId], ...patch } }, generatedAt: { ...(s.generatedAt || {}), [`edited:${jobId}`]: new Date().toISOString() } }
     : { ...s, profile: { ...s.profile, ...patch } }));
-  const fileName = (kind: "resume" | "letter") => `${state.profile.name || "resume"} - ${kind === "letter" ? "cover letter" : "resume"}${jobId ? " - " + label(jobId).replace(/[\\/:*?"<>|]/g, "") : ""}`;
+  /** "Jane Tan - Resume - AMD - Software Intern", without characters a file name can't hold. */
+  const fileName = (kind: "resume" | "letter") =>
+    [state.profile.name || "Resume", kind === "letter" ? "Cover Letter" : "Resume", job?.company, job?.title]
+      .map((x) => (x || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean).join(" - ").slice(0, 150);
   /** Print / save one document: the other pane is hidden while printing. */
   const save = async (kind: "resume" | "letter") => {
     document.body.dataset.print = kind;

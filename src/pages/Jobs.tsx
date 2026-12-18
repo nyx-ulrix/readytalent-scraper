@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { likeScore } from "../ground";
-import { clearResults, type ClearScope, fetchMeta, geocode } from "../store";
+import { clearResults, type ClearScope, fetchMeta, geocode, useFx } from "../store";
 import { toCsv } from "../csv";
 import { distanceKm, formatKm, placeQuery, type LatLon } from "../geo";
 import { matchKeywords } from "../ai";
-import { monthlyPay, payPasses } from "../pay";
+import { monthlyPay, payPasses, sgdHint } from "../pay";
 import { DEFAULT_META, defaultState, isDesktop, profileText, type Job, type Meta, type State } from "../types";
 import { stamp, type Update, PORTAL, sourceOf, aiConfirm } from "../appShared";
 import { confirmDelete } from "../ui/common";
@@ -13,6 +13,47 @@ import { type JobWork, taskOf, useJobTasks, jobAi, jobAiQuestion } from "../jobT
 export type ListMode = "all" | "targets" | "saved" | "applied";
 
 /* ---------------- Jobs ---------------- */
+
+/** When the app first fetched a job, e.g. "12 Nov" (or "12 Nov 2026" in full); "" if unknown. */
+const fetchedOn = (j: { scrapedAt?: string }, full = false) => {
+  const t = Date.parse(j.scrapedAt || "");
+  return t ? new Date(t).toLocaleDateString("en-SG", { day: "numeric", month: "short", ...(full || new Date(t).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) }) : "";
+};
+
+/** Deadline as a date: ReadyTalent writes "d/m/yyyy", job boards "yyyy-mm-dd". */
+const deadlineDate = (s: string) => {
+  const dmy = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (dmy) return new Date(dmy[3].length === 2 ? 2000 + +dmy[3] : +dmy[3], +dmy[2] - 1, +dmy[1]);
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return iso ? new Date(+iso[1], +iso[2] - 1, +iso[3]) : null;
+};
+
+/** With no job open, the right pane answers "what should I apply to next?": the listed jobs that close soonest. */
+function Overview({ jobs, onPick }: { jobs: Job[]; onPick: (j: Job) => void }) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const soon = jobs.map((j) => ({ j, d: deadlineDate(j.deadline || "") }))
+    .filter((x): x is { j: Job; d: Date } => !!x.d && x.d >= today && !x.j.expired)
+    .sort((a, b) => a.d.getTime() - b.d.getTime()).slice(0, 8);
+  const days = (d: Date) => Math.round((d.getTime() - today.getTime()) / 864e5);
+  return (
+    <div className="empty overview app-chrome">
+      <p>Pick a job to see its description, required skills and salary, then generate a tailored resume or cover letter.</p>
+      <h2>Closing soon</h2>
+      {soon.length ? (
+        <ul className="soon">
+          {soon.map(({ j, d }) => (
+            <li key={j.id}>
+              <button className="soon-row" onClick={() => onPick(j)}>
+                <span>{j.title}<span className="soon-c">{j.company}</span></span>
+                <span className="soon-d">{days(d) === 0 ? "today" : days(d) === 1 ? "tomorrow" : `${days(d)} days`}<span className="soon-c">{d.toLocaleDateString("en-SG", { day: "numeric", month: "short" })}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="small muted">No deadlines in the jobs listed here.</p>}
+    </div>
+  );
+}
 
 export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onCleared }: {
   mode: ListMode; jobs: Job[]; state: State; update: Update; sel: Job | null; setSel: (j: Job | null) => void;
@@ -31,6 +72,9 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
   const [company, setCompany] = keep("company", "");
   const empOf = (j: Job) => j.employment || (j.source ? "" : j.type);
   const distinct = (f: (j: Job) => string | undefined) => [...new Set(jobs.flatMap((j) => (f(j) || "").split(/\s*,\s*/)).filter(Boolean))].sort();
+  const fx = useFx();
+  /** ReadyTalent's status word for an application ("Shortlisted", "Offered"…), or plain "Applied". */
+  const appStatusOf = (id: string) => { const st = state.appStatus?.[id] || ""; return st && !/^applied$/i.test(st) ? st : "Applied"; };
   const [q, setQ] = keep("q", "");
   const [onlySaved, setOnlySaved] = keep("onlySaved", false);
   const [appliedFilter, setAppliedFilter] = keep<"" | "applied" | "open" | "waiting" | "rejected">("appliedFilter", "");
@@ -82,7 +126,7 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
   };
   useEffect(() => { if (near.place) void locate(near.place); }, [jobs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // "$1,200 - $1,500" -> 1200; "" -> 0
-  const salaryNum = monthlyPay; // monthly equivalent, so yearly/hourly pay compares fairly
+  const salaryNum = (salary: string) => monthlyPay(salary, fx); // monthly in SGD, so yearly/hourly and foreign pay compare fairly
   // Portal dates are d/m/yyyy; fall back to scrapedAt.
   const dmy = (s: string) => { const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); return m ? new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1]).getTime() : 0; };
   const [skillQ, setSkillQ] = useState("");
@@ -122,7 +166,7 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
       (hiringFilter !== "hiring" || !notHiring(j.id)) && (hiringFilter !== "not" || notHiring(j.id)) &&
       (!hideExpired || !j.expired) &&
       (!hidesRemoved || showRemoved || !hidden.has(j.id)) &&
-      payPasses(j.salary, pay) &&
+      payPasses(j.salary, pay, fx) &&
       (!origin || !(near.km > 0) || (distOf(j) ?? Infinity) <= near.km) &&
       (!needle || [j.title, j.company, j.location, j.skills.join(" "), j.description].join(" ").toLowerCase().includes(needle));
     });
@@ -143,7 +187,7 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
       company: (a, b) => a.company.localeCompare(b.company),
     };
     return list.sort(cmp[sort] || cmp.posted); // a remembered sort whose target was removed
-  }, [jobs, q, rt, src, emp, work, lvl, company, type, course, onlySaved, appliedFilter, hideExpired, pay, sort, origin, coords, near.km, state.saved, state.applied, state.rejected, state.notHiring, hiringFilter, skillsWant, skillsAvoid, state.targets, state.hidden, showRemoved]);
+  }, [jobs, q, rt, src, emp, work, lvl, company, type, course, onlySaved, appliedFilter, hideExpired, pay, sort, origin, coords, near.km, state.saved, state.applied, state.rejected, state.notHiring, hiringFilter, skillsWant, skillsAvoid, state.targets, state.hidden, showRemoved, fx]);
 
   return (
     <div className={`jobs ${sel ? "has-sel" : ""}`}>
@@ -155,8 +199,8 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
             <button className="ghost small" disabled={!shown.length} title="Save the jobs shown (with your current filters and sort) as a spreadsheet (CSV: opens in Excel or Google Sheets)" onClick={() => {
               const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" }) : "");
               const rows = [
-                ["Title", "Company", "Source", "Location", "Salary", "Job type", "Working mode", "Level", "Posted", "Deadline", "Saved", "Applied", "Rejected", "Not hiring", "Distance (km)", "Link", "Skills", "Requirements", "Description"],
-                ...shown.map((j) => [j.title, j.company, sourceOf(j), j.location, j.salary, empOf(j) || j.type, j.workplace, j.level, j.posted, j.deadline,
+                ["Title", "Company", "Source", "Location", "Salary", "Pay (SGD / month)", "Job type", "Working mode", "Level", "Posted", "Deadline", "Saved", "Applied", "Rejected", "Not hiring", "Distance (km)", "Link", "Skills", "Requirements", "Description"],
+                ...shown.map((j) => [j.title, j.company, sourceOf(j), j.location, j.salary, salaryNum(j.salary) || "", empOf(j) || j.type, j.workplace, j.level, j.posted, j.deadline,
                   state.saved.includes(j.id) ? "Yes" : "", day(state.applied?.[j.id]), day(state.rejected?.[j.id]), day(state.notHiring?.[j.id]), distOf(j)?.toFixed(1),
                   j.url || (j.source ? "" : PORTAL), j.skills.join(", "), j.requirements, j.description]),
               ];
@@ -303,15 +347,15 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
           <div key={j.id} data-working={taskOf(j.id).running.length ? "1" : undefined} className={`job-row ${sel?.id === j.id ? "on" : ""}${hidden.has(j.id) ? " removed" : ""}`} onClick={() => setSel(j)}>
             {hidesRemoved && <button className="ghost small row-x" title={hidden.has(j.id) ? "Bring this job back" : "Not interested: remove from the list"} aria-label={hidden.has(j.id) ? "Restore job" : "Remove job"}
               onClick={(ev) => { ev.stopPropagation(); update((s) => { const h = new Set(s.hidden || []); if (h.has(j.id)) h.delete(j.id); else h.add(j.id); return { ...s, hidden: [...h] }; }); if (sel?.id === j.id && !hidden.has(j.id)) setSel(null); }}>{hidden.has(j.id) ? "↺" : "✕"}</button>}
-            <div className="t">{taskOf(j.id).running.length ? <span className="applied-tag working-tag">✦ working</span> : null}{notHiring(j.id) ? <span className="applied-tag paused-tag">⏸ Not hiring</span> : null}{rejectedOn(j.id) ? <span className="applied-tag rejected-tag">✗ Rejected</span> : state.applied?.[j.id] ? <span className="applied-tag">✓ Applied</span> : null}{state.saved.includes(j.id) ? "♥ " : ""}{j.title}</div>
+            <div className="t">{taskOf(j.id).running.length ? <span className="applied-tag working-tag">✦ working</span> : null}{notHiring(j.id) ? <span className="applied-tag paused-tag">⏸ Not hiring</span> : null}{rejectedOn(j.id) ? <span className="applied-tag rejected-tag">✗ Rejected</span> : state.applied?.[j.id] ? <span className="applied-tag">✓ {appStatusOf(j.id)}</span> : null}{state.saved.includes(j.id) ? "♥ " : ""}{j.title}</div>
             <div className="m">{j.company}</div>
-            <div className="m">{[sourceOf(j), j.workplace, j.type, j.salary, j.expired ? "expired" : "", mode === "applied" && state.applied?.[j.id] ? `applied ${new Date(state.applied[j.id]).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}` : "", distOf(j) !== null ? `📍 ${formatKm(distOf(j)!)}` : ""].filter(Boolean).join(" · ")}</div>
+            <div className="m">{[sourceOf(j), j.workplace, j.type, [j.salary, sgdHint(j.salary, fx) && `(${sgdHint(j.salary, fx)})`].filter(Boolean).join(" "), j.expired ? "expired" : "", mode === "applied" && state.applied?.[j.id] ? `applied ${new Date(state.applied[j.id]).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}` : "", distOf(j) !== null ? `📍 ${formatKm(distOf(j)!)}` : "", fetchedOn(j) && `fetched ${fetchedOn(j)}`].filter(Boolean).join(" · ")}</div>
           </div>
         ))}
         {!shown.length && <div className="empty">{jobs.length ? "No matches." : { all: "No jobs yet. Use Find jobs to scrape ReadyTalent, search LinkedIn and Indeed, or paste a posting.", targets: "No jobs for this title yet. On the Find jobs tab, open it under \"Target a specific job title\" and press Search jobs like this.", saved: "Nothing saved yet. Use ♡ Save on any job.", applied: "No applications yet. Use \"Mark applied\" on a job you applied for." }[mode]}</div>}
       </aside>
       {sel ? <Detail job={sel} state={state} update={update} back={() => setSel(null)} open={open} /> : (
-        <div className="empty app-chrome">Pick a job to see its description, required skills and salary, then generate a tailored resume or cover letter.</div>
+        <Overview jobs={shown} onPick={setSel} />
       )}
     </div>
   );
@@ -319,6 +363,7 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
 
 export function Detail({ job, state, update, back, open }: { job: Job; state: State; update: Update; back: () => void; open: (kind: "resume" | "letter", jobId: string) => void }) {
   useJobTasks();
+  const fx = useFx();
   const task = taskOf(job.id);
   const busy = (w: JobWork) => task.running.includes(w);
   const status = task.error, done = task.done;
@@ -351,9 +396,10 @@ export function Detail({ job, state, update, back, open }: { job: Job; state: St
           {job.type && <span>{job.type}</span>}
           {job.workplace && <span>🏢 {job.workplace}</span>}
           {job.programmes && job.programmes.length > 0 && <span title={job.programmes.join("\n")}>🎓 {job.programmes.length === 1 ? job.programmes[0] : `${job.programmes.length} programmes`}</span>}
-          {job.salary && <span>💲 {job.salary}</span>}
+          {job.salary && <span>💲 {job.salary}{sgdHint(job.salary, fx) && <strong> · {sgdHint(job.salary, fx)}</strong>}</span>}
           {job.location && <span>📍 {job.location}</span>}
           {job.deadline && <span>Closes {job.deadline}</span>}
+          {fetchedOn(job) && <span title={job.lastSeen && job.lastSeen !== job.scrapedAt ? `First fetched ${fetchedOn(job, true)}; last seen ${fetchedOn({ ...job, scrapedAt: job.lastSeen }, true)}` : undefined}>🕒 Fetched {fetchedOn(job, true)}</span>}
           {job.vacancies && <span>{job.vacancies} vacanc{job.vacancies === "1" ? "y" : "ies"}</span>}
           {job.expired && <span style={{ color: "var(--warn)" }}>No longer listed</span>}
         </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchMeta } from "../store";
 import { PROVIDERS, isAccount, listModels, rankProfile, parseResume, pingModel, priceFor, priceTable, type ModelInfo, type Price, type Provider } from "../ai";
 import { MARKER, toMarkdown } from "../markdown";
-import { DEFAULT_META, isDesktop, type Meta, type Profile, type State } from "../types";
+import { DEFAULT_META, isDesktop, type AutoScrape as AutoScrapeCfg, type Meta, type Profile, type State } from "../types";
 import { KEY_OF, keyOf, aiCfg, type Update, aiConfirm } from "../appShared";
 import { confirmDelete } from "../ui/common";
 import { UpdateDetails, ProfileBody } from "./Details";
@@ -53,6 +53,7 @@ export function Settings({ part, state, update }: { part: "settings" | "details"
       ))}
 
       {isDesktop() && <Credentials />}
+      {isDesktop() && <AutoScrape />}
 
       <h2>Job preferences</h2>
       <div className="small muted">Set these before scraping. They filter the job list and are saved between sessions.</div>
@@ -100,6 +101,7 @@ export function Settings({ part, state, update }: { part: "settings" | "details"
         {field("email", "Email")}
         {field("phone", "Phone")}
         {field("location", "Location", "Singapore")}
+        {field("availability", "Available for internship", "e.g. May – Aug 2027 (full-time)")}
       </div>
       <div className="grid2">
         {field("portfolio", "Portfolio / website", "https://yourname.com")}
@@ -107,7 +109,7 @@ export function Settings({ part, state, update }: { part: "settings" | "details"
         {field("github", "GitHub", "https://github.com/you")}
         {field("links", "Other links (optional)", "e.g. https://yourblog.com · https://dribbble.com/you")}
       </div>
-      <div className="small muted">The resume header shows phone • email • portfolio • LinkedIn • GitHub, all clickable in the PDF.</div>
+      <div className="small muted">The resume header shows phone • email • portfolio • LinkedIn • GitHub, all clickable in the PDF, and your availability under them.</div>
       <div className="row" style={{ marginTop: 16, alignItems: "center" }}>
         <button className="ghost" title="Uses AI tokens" disabled={ranking === "Ranking…"} onClick={() => { if (aiConfirm(state, `Rank your projects, sections and skills by relevance to ${(state.interests || []).length ? "the roles you want (Find jobs tab)" : "the roles your resume fits"}? This replaces your own ranking order; nothing is removed.`)) void rank(); }}>✦ Rank by relevance</button>
         <span className="small muted">{ranking || "Everything stays stored; resumes show the top of each list."}</span>
@@ -145,17 +147,19 @@ export function Credentials() {
   const [pass, setPass] = useState("");
   const [savedUser, setSavedUser] = useState("");
   const [status, setStatus] = useState("");
-  useEffect(() => { window.desktop!.getCreds().then((c) => { setSavedUser(c.user); setUser(c.user); }); }, []);
+  const [rejected, setRejected] = useState("");
+  useEffect(() => { window.desktop!.getCreds().then((c) => { setSavedUser(c.user); setUser(c.user); setRejected(c.rejected || ""); }); }, []);
   const save = async (clear = false) => {
     try {
       const r = await window.desktop!.setCreds(clear ? "" : user.trim(), clear ? "" : pass);
-      setSavedUser(r.user); setPass(""); setStatus(r.user ? `Saved. Scrape will sign in as ${r.user}.` : "Cleared.");
+      setSavedUser(r.user); setPass(""); setRejected(""); setStatus(r.user ? `Saved. Scrape will sign in as ${r.user}.` : "Cleared.");
     } catch (e) { setStatus((e as Error).message); }
   };
   return (
     <>
       <h2>ReadyTalent sign-in</h2>
       <div className="small muted">Your SIT login, e.g. <code>2301234@sit.singaporetech.edu.sg</code>. Kept encrypted on this laptop, never sent to the tablet. Scrape signs in for you each session.</div>
+      {rejected && <div className="status err" role="alert">SIT rejected the saved password for {savedUser} ({rejected}). Scrape won't try it again: save the right password below.</div>}
       <div className="grid2">
         <div><label>Username</label><input value={user} placeholder="studentid@sit.singaporetech.edu.sg" autoComplete="off" onChange={(e) => setUser(e.target.value)} /></div>
         <div><label>Password</label><input type="password" value={pass} placeholder={savedUser ? "•••••••• (saved)" : ""} autoComplete="new-password" onChange={(e) => setPass(e.target.value)} /></div>
@@ -164,6 +168,29 @@ export function Credentials() {
         <button onClick={() => save()} disabled={!user.trim() || !pass}>Save sign-in</button>
         {savedUser && <button className="ghost" onClick={() => save(true)}>Clear</button>}
         <span className="status">{status || (savedUser ? `Saved for ${savedUser}` : "Not saved")}</span>
+      </div>
+    </>
+  );
+}
+
+/** Nightly ReadyTalent scrape while AutoResume is open: on or off, and the Singapore time it runs. */
+export function AutoScrape() {
+  const [cfg, setCfg] = useState<AutoScrapeCfg | null>(null);
+  const [status, setStatus] = useState("");
+  useEffect(() => { window.desktop!.getAutoScrape().then(setCfg).catch(() => setStatus("Couldn't load the schedule.")); }, []);
+  const save = async (v: Partial<AutoScrapeCfg>) => {
+    try { setCfg(await window.desktop!.setAutoScrape(v)); setStatus("Saved."); } catch (e) { setStatus((e as Error).message); }
+  };
+  if (!cfg) return status ? <div className="status err">{status}</div> : null;
+  const last = cfg.lastAt ? `Last run ${new Date(cfg.lastAt).toLocaleString("en-SG", { dateStyle: "medium", timeStyle: "short" })}: ${cfg.lastResult || "no result"}.` : "Hasn't run yet.";
+  return (
+    <>
+      <h2>Nightly scrape</h2>
+      <div className="small muted">Scrapes ReadyTalent once a day with the sign-in above, so new jobs (and your application statuses) are waiting in the morning. Runs only while AutoResume is open on this laptop. Times are Singapore time.</div>
+      <div className="actions">
+        <label style={{ margin: 0, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" style={{ width: "auto" }} checked={cfg.enabled} onChange={(e) => save({ enabled: e.target.checked })} /> Scrape every night at</label>
+        <input type="time" aria-label="Scrape time" style={{ width: 130 }} value={cfg.time} disabled={!cfg.enabled} onChange={(e) => e.target.value && save({ time: e.target.value })} />
+        <span className="status">{status || (cfg.enabled ? last : "Off.")}</span>
       </div>
     </>
   );

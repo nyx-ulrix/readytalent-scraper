@@ -316,7 +316,7 @@ export function matchKeywords(keywords: string[], text: string) {
 }
 
 /** The profile JSON shape, spelled out for the model. */
-const PROFILE_SHAPE = `name, email, phone, location, portfolio (personal website URL), linkedin (LinkedIn URL), github (GitHub profile URL), links (any other links joined with " · "), summary, skills (string[]: technical skills only), experience, projects, education (arrays of entries), awards (string[]: certifications and awards), sections (array of {title, entries} for any other section such as "Competition" or "Leadership & Co-Curricular Activities"), additional (string[] of labelled lines such as "Soft Skills: A | B" or "Interests: X, Y"). Every entry is {title, org, location, dates, details: string[]}; for education, title is the degree and org is the school (with faculty); for experience, title is the role and org is the company; for projects, title is the project name and org is the tech stack.`;
+const PROFILE_SHAPE = `name, email, phone, location, availability (when they can start an internship or job and for how long, only if stated), portfolio (personal website URL), linkedin (LinkedIn URL), github (GitHub profile URL), links (any other links joined with " · "), summary, skills (string[]: technical skills only), experience, projects, education (arrays of entries), awards (string[]: certifications and awards), sections (array of {title, entries} for any other section such as "Competition" or "Leadership & Co-Curricular Activities"), additional (string[] of labelled lines such as "Soft Skills: A | B" or "Interests: X, Y"). Every entry is {title, org, location, dates, details: string[]}; for education, title is the degree and org is the school (with faculty); for experience, title is the role and org is the company; for projects, title is the project name and org is the tech stack.`;
 
 const arrOr = <T,>(v: unknown, fb: T[]): T[] => (Array.isArray(v) ? (v as T[]) : fb);
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -408,7 +408,7 @@ export async function parseResume(cfg: AiConfig, file: File): Promise<Profile> {
   const strs = (v: unknown) => arrOr<unknown>(v, []).map(String).filter(Boolean);
   const entries = (v: unknown) => arrOr<Record<string, unknown>>(v, []).map((e) => ({ title: str(e.title), org: str(e.org), location: str(e.location), dates: str(e.dates), details: strs(e.details) }));
   return {
-    name: str(p.name), email: str(p.email), phone: str(p.phone), location: str(p.location),
+    name: str(p.name), email: str(p.email), phone: str(p.phone), location: str(p.location), availability: str(p.availability),
     portfolio: str(p.portfolio), linkedin: str(p.linkedin), github: str(p.github), links: str(p.links), summary: str(p.summary),
     skills: strs(p.skills), experience: entries(p.experience), projects: entries(p.projects), education: entries(p.education), awards: strs(p.awards),
     sections: arrOr<Record<string, unknown>>(p.sections, []).map((s) => ({ title: str(s.title), entries: entries(s.entries) })).filter((s) => s.title),
@@ -419,7 +419,7 @@ export async function parseResume(cfg: AiConfig, file: File): Promise<Profile> {
 export async function coverLetter(cfg: AiConfig, profile: Profile, job: Job, keywords: string[], notes: string, tailored?: Profile, prefs?: SkillPrefs): Promise<string> {
   const source = sourceText(profile, withConfirmed(notes, prefs));
   const draft = await ai(cfg, `Write a cover letter (250-350 words, 3-4 paragraphs) from the candidate to ${job.company} for the ${job.title} role. Specific, warm, professional.
-Use as many of the ATS keywords and soft skills as the source supports, each tied to a stated experience; mention languages from the notes (e.g. Mandarin / Chinese) if the job values them. Use only facts and numbers from the source. No placeholders like [Company].${prefsText(prefs)} Start with "Dear Hiring Manager," and end with "Sincerely," and the candidate's name. Plain text only.
+Use as many of the ATS keywords and soft skills as the source supports, each tied to a stated experience; mention languages from the notes (e.g. Mandarin / Chinese) if the job values them. Use only facts and numbers from the source. No placeholders like [Company].${profile.availability ? ` State when the candidate is available (${profile.availability}) in the closing paragraph.` : ""}${prefsText(prefs)} Start with "Dear Hiring Manager," and end with "Sincerely," and the candidate's name. Plain text only.
 ATS keywords: ${JSON.stringify(keywords)}
 Job: ${jobText(job)}
 ${tailored ? `Tailored resume emphasis for this job (wording only; facts must still come from the source):\n${toMarkdown(visible(tailored), false)}\n` : ""}
