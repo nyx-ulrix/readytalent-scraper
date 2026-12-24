@@ -1,6 +1,6 @@
 # AutoResume architecture
 
-How AutoResume is put together, how data moves through it, and the logic behind its main features. The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub renders directly.
+How AutoResume is put together, how data moves through it, and the logic behind its main features. The reasons behind the main choices are in the [decision records](DECISIONS.md).
 
 - [System overview](#system-overview)
 - [Code map](#code-map)
@@ -12,7 +12,10 @@ How AutoResume is put together, how data moves through it, and the logic behind 
 - [Flow: fitting a resume onto A4 pages](#flow-fitting-a-resume-onto-a4-pages)
 - [Flow: AI with an API key or your own account](#flow-ai-with-an-api-key-or-your-own-account)
 - [Flow: building and releasing](#flow-building-and-releasing)
+- [How each part behaves](#how-each-part-behaves)
+- [Platforms and services](#platforms-and-services)
 - [Tests](#tests)
+- [Known limits](#known-limits)
 
 ## System overview
 
@@ -280,9 +283,81 @@ flowchart LR
   GA --> MAC["macos-latest<br/>tests, type check,<br/>dmg + zip, arm64 + x64,<br/>ad-hoc signed"]
   WIN --> REL["GitHub Release<br/>with release-notes.md"]
   MAC --> REL
-  C --> LOC["Local build on the laptop<br/>vite build + electron-builder --win nsis"]
-  LOC --> INS["Silent install, then open<br/>AutoResume through Explorer"]
+  C --> LOC["Local build<br/>pnpm run dist:win or dist:mac"]
 ```
+
+## How each part behaves
+
+**ReadyTalent.** The app opens the portal in a hidden, in-memory window (a fresh session every launch), signs in through SIT's ADFS page with your saved login, calls the portal's own job API and saves the jobs in the app's data folder. Re-scraping only fetches new jobs. If sign-in needs you (wrong password, MFA), the window is shown so you can finish, then press Scrape again. The Employment Types and Programmes filters are copied from the portal's own search page.
+
+**LinkedIn and Indeed.** Only ticked search terms are searched, and only when you press Search, in a hidden browser window with pauses between pages. LinkedIn jobs include the full description; Indeed jobs include the summary, pay and tags from its search page, because Indeed keeps full descriptions behind a human-verification check. Results can be filtered by source, job type, working mode, level, company and pay (compared per month, so yearly and hourly pay line up).
+
+**Resume import and templates.** Upload accepts PDF, images and Markdown; the chosen AI provider reads and OCRs them. **Download .md template** exports your details in AutoResume's Markdown format, which re-imports exactly with no AI key. Templates: Standard (Times New Roman, ruled headings, location and dates on the right), Classic, Modern and Compact. You can add custom sections (Competition, Leadership…) and labelled skill lines (Soft Skills, Interests…).
+
+**Grounded AI.** Keywords, tailored resumes and cover letters get your resume as Markdown plus your "More about you" notes. The AI works soft skills and languages into keywords and bullets where your text supports them. Every result then goes through a fact-check pass and a fixed rule check: employers, schools, titles, locations and dates stay as you wrote them, bullets that add numbers you never wrote are undone, and skills or items that do not appear in your text are dropped.
+
+**Models.** Settings lists every model your key can see, split into text models and others, with list prices per 1M tokens (from OpenRouter's public price list) and an on-demand online check. OpenAI models that only work on the Responses API (Codex, "-pro") are routed there automatically.
+
+**Editing and links.** The resume header always uses your current phone, email, portfolio, LinkedIn and GitHub, even on older tailored versions. Every email, phone number, website and URL on resumes and cover letters is a real link, so it stays clickable in the PDF.
+
+**AI only on click.** Nothing calls the AI automatically. Every AI action is marked ✦ and asks for confirmation, naming the provider and model and warning that it consumes tokens. The warning can be turned off in Settings.
+
+## Platforms and services
+
+What AutoResume runs on, what it connects to, and what each needs. The only personal data that leaves your devices is your ReadyTalent sign-in (to SIT), the places and search terms you type, and the text you send to your AI provider.
+
+### Where it runs
+
+| Platform | What for | Needed? |
+|---|---|---|
+| Windows 10/11 (64-bit) | The desktop app (installer from Releases) | One of Windows or macOS |
+| macOS (Apple Silicon or Intel) | The desktop app (dmg/zip from Releases) | One of Windows or macOS |
+| Phone or tablet browser (Safari, Chrome…) on the same Wi-Fi | Use AutoResume away from the laptop; it talks to the laptop's local server on port 4242 | Optional; the laptop app must be open, and Windows Firewall must allow it on Private networks |
+
+### Job sources
+
+| Service | Where | What for | Needed? |
+|---|---|---|---|
+| SIT ReadyTalent + SIT sign-in (ADFS) | `readytalent2.singaporetech.edu.sg` | ReadyTalent job postings | An SIT student account (sign-in saved encrypted with Windows DPAPI / the macOS Keychain) |
+| LinkedIn (public guest job pages) | `www.linkedin.com/jobs-guest/…` | LinkedIn search, job details, LinkedIn links you paste | No account |
+| Indeed (public search pages) | `<country>.indeed.com`, e.g. `sg.indeed.com` | Indeed search results (summary, pay, tags) | No account |
+| Any job website | The link you paste | Reads the posting's published job data (title, company, pay, dates) | No account; sites behind a bot check need the text pasted instead |
+
+### Maps (distance filter)
+
+| Service | Where | What for | Needed? |
+|---|---|---|---|
+| OneMap (Singapore Land Authority) | `www.onemap.gov.sg` | Coordinates for Singapore addresses, postcodes and MRT stations | No account |
+| OpenStreetMap Nominatim | `nominatim.openstreetmap.org` | Fallback for broader places; about 1 request a second, results cached on the laptop | No account |
+
+### AI (pick one in Settings → AI)
+
+| Provider | Where | How you sign in | Needed? |
+|---|---|---|---|
+| Google Gemini API | `generativelanguage.googleapis.com` (key from `aistudio.google.com`) | API key | One AI option is needed for ✦ features |
+| OpenAI API | `api.openai.com` | API key | " |
+| Qwen (Alibaba DashScope) | `dashscope-intl.aliyuncs.com` | API key | " |
+| Claude (Anthropic API) | `api.anthropic.com` | API key | " |
+| Perplexity | `api.perplexity.ai` | API key | " |
+| Gemini, signed in with Google | **Gemini CLI** on the laptop (`npm install -g @google/gemini-cli`), Google's servers | Your Google account (free daily quota) | " |
+| Claude, signed in with your Claude account | **Claude Code** on the laptop, Anthropic's servers | Your Claude Pro/Max plan | " |
+
+### Prices and exchange rates
+
+| Service | Where | What for | Needed? |
+|---|---|---|---|
+| Exchange rates (open.er-api.com) | `open.er-api.com/v6/latest/SGD` | Converts pay in other currencies to SGD | No account; cached 12 hours |
+| OpenRouter public price list | `openrouter.ai/api/v1/models` | Shows model prices in Settings | No account; optional |
+
+### Building and releasing
+
+| Platform | What for |
+|---|---|
+| Node.js 22.6+ (CI uses 24) and pnpm 11 | Install, test, build (`package.json` pins the pnpm version) |
+| Electron 37, React 19, Vite 8, TypeScript 5.7, electron-builder 26 | App shell, UI, bundling, installers |
+| GitHub (`nyx-ulrix/readytalent-scraper`) | Source code, issues |
+| GitHub Actions (`windows-latest`, `macos-latest`, `ubuntu-latest`) | Builds the Windows and Mac installers on each `v*` tag and publishes the release |
+| GitHub Releases | Where the installers are downloaded from |
 
 ## Tests
 
@@ -301,4 +376,14 @@ flowchart LR
 | `electron/scrape.test.cjs` | ReadyTalent extraction (jobs and your applications) on a mocked portal |
 | `electron/applications.test.cjs` | Turning ReadyTalent applications into applied / rejected marks |
 
-CI also runs `tsc --noEmit` before building.
+The release workflow also runs `tsc --noEmit` before building. It runs on `v*` tags only, so ordinary pushes are checked locally with `pnpm test`.
+
+## Known limits
+
+- **The local server has no sign-in.** Anyone on the same network who knows the address can read the saved state, which includes the AI API keys. Allow it on private networks only.
+- **API keys are stored as plain text** in `state.json`, in each device's browser storage and in exported backups. Only the ReadyTalent sign-in is encrypted (`creds.bin`).
+- **The laptop must be on.** Scraping, searching, address lookup and signed-in AI tools all run in the desktop app.
+- **Scrapers depend on other sites' pages.** A change to ReadyTalent, LinkedIn or Indeed can break a source until its selectors are updated.
+- **The grounding rules check facts, not tone.** They catch new numbers, skills, entries and names borrowed from another entry. An exaggeration written in ordinary words can still pass, so read the result before sending it.
+- **The apps are not signed by a paid publisher or notarised,** so Windows and macOS warn on first launch.
+- **There are no end-to-end tests.** The self-checks cover the logic in `src/`, link parsing and the ReadyTalent extraction on a mocked portal.

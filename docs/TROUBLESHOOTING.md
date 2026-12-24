@@ -6,7 +6,7 @@
 
 **macOS says the app "is damaged" or can't be opened.** It isn't notarised. Use System Settings → Privacy & Security → **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/AutoResume.app`.
 
-**The window opens blank.** Another program is using port 4242, or a second copy is starting. Quit other AutoResume windows (Mac: Cmd + Q) and try again.
+**"Port 4242 is busy" appears and the app closes.** Another program is using the port AutoResume needs. Close that program and open AutoResume again. Opening AutoResume twice is fine: the second copy only brings the first window forward.
 
 **`pnpm test` fails with "Electron failed to install correctly".** Electron's binary didn't unpack (seen with very new Node versions). Delete `node_modules` and run `pnpm install` again; if it still fails, unpack the cached zip from `%LOCALAPPDATA%\electron\Cache` into `node_modules/.pnpm/electron@*/node_modules/electron/dist` and write `electron.exe` (Mac: `Electron.app/Contents/MacOS/Electron`) into `path.txt` beside it.
 

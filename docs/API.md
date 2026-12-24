@@ -10,7 +10,7 @@ AutoResume's desktop app (`electron/main.cjs`) runs a small HTTP server on **por
 | GET | `/api/board-jobs` | | LinkedIn / Indeed results (`Job[]`) |
 | GET | `/api/meta` | | `{ employmentTypes, programmes }` copied from the portal |
 | GET | `/api/fx` | | `{ at, updated, rates: { USD: 1.30, … } }` SGD per unit of each currency, cached 12 hours |
-| GET | `/api/info` | | `{ lan: ["http://192.168.x.x:4242", …] }` addresses for phones |
+| GET | `/api/info` | | `{ lan: ["http://<laptop address>:4242", …] }` addresses for phones |
 | POST | `/api/geocode` | `{ queries: string[≤25], region }` | `{ results: { [query]: { lat, lon, label } \| null } }` (OneMap, then Nominatim; cached in `geocache.json`) |
 | POST | `/api/posting` | `{ url }` | `{ job }` read from a job page's published data, no AI |
 | POST | `/api/page-text` | `{ url }` | `{ text }` the visible text of a page (used to import a portfolio or LinkedIn page) |
@@ -19,7 +19,21 @@ AutoResume's desktop app (`electron/main.cjs`) runs a small HTTP server on **por
 | POST | `/api/ai-account` | `{ tool, model, prompt, system, json, file? }` | `{ text }` from Gemini CLI or Claude Code on the laptop |
 | GET | anything else | | The built UI from `dist/` |
 
-Errors come back as `{ error: "message" }` with status 400.
+Errors come back as `{ error: "message" }` with status 400. A `PUT /api/state` body that isn't valid JSON gets `400 { error: "bad json" }`, and a file path outside `dist/` gets `403 { error: "forbidden" }`.
+
+**No authentication.** The server doesn't ask who is calling, so anyone who can reach port 4242 can read and change the saved state. See [known limits](ARCHITECTURE.md#known-limits).
+
+**Body size limits.** A larger body closes the connection without a JSON error.
+
+| Path | Limit (characters) |
+|---|---|
+| `/api/posting`, `/api/page-text` | 10,000 |
+| `/api/geocode` | 100,000 |
+| `/api/clear-results` | 2,000,000 |
+| `/api/state` | 5,000,000 |
+| `/api/ai-account` | 30,000,000 (it can carry a resume file) |
+
+`/api/posting` and `/api/page-text` accept public web pages only: localhost and private network addresses are refused.
 
 ## Saving from several devices
 
@@ -40,6 +54,10 @@ Exposed by `electron/preload.cjs` to the laptop window only (phones don't have i
 | `getAutoScrape()` / `setAutoScrape({ enabled, time })` | The nightly ReadyTalent scrape: on/off, Singapore time `HH:MM`, last run and result |
 | `savePdf(name)` | Prints the current resume or letter to an A4 PDF |
 | `accountTool(tool, action)` | Opens a terminal to install or sign in to Gemini CLI / Claude Code |
+
+### Search limits
+
+`searchBoards` cleans its options in `electron/main.cjs`: at most 30 terms, 5 to 50 results per term (default 10), and postings from the last 1, 3, 7, 14 or 30 days (default 14).
 
 ## AI providers
 
