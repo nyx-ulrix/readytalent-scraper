@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { headerLinks, hrefFor, linkParts, splitLinks } from "../src/links.ts";
 
 const links = (t: string) => linkParts(t).filter((p) => p.href).map((p) => p.href);
-assert.deepEqual(links("jane@example.com"), ["mailto:jane@example.com"]);
+assert.deepEqual(links("jane.doe@example.com"), ["mailto:jane.doe@example.com"]);
 assert.deepEqual(links("https://www.linkedin.com/in/jane-doe/"), ["https://www.linkedin.com/in/jane-doe/"]);
 assert.deepEqual(links("liewjiaen.com"), ["https://liewjiaen.com"]);
 assert.deepEqual(links("Memo App (Flutter): mobile memos. (https://github.com/nyx-ulrix/memo_app)"), ["https://github.com/nyx-ulrix/memo_app"], "URL in brackets, bracket not included");
