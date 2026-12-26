@@ -1,0 +1,11 @@
+/* A slim bar above the app; the app fills the rest of the window. */
+.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 16px; font-size: 12px; color: var(--muted); background: var(--soft); border-bottom: 1px solid var(--line); }
+.demo-bar.on span { color: var(--fg); font-weight: 600; }
+.demo-bar button { flex: none; background: #fff; }
+.job-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media screen {
+  body { display: flex; flex-direction: column; }
+  #root { flex: 1; min-height: 0; height: auto; }
+}
+/* The Standard letter header has no separators between contact details; the resume header has these dots. */
+.page.letter.tpl-standard .contact span + span::before { content: " • "; }

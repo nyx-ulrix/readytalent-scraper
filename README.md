@@ -165,7 +165,7 @@ pnpm test                    # self-checks
 pnpm exec tsc --noEmit -p .  # type check
 ```
 
-Ten small Node scripts check the fact rules, merging, search filters, link parsing, pay, distances, the Markdown and CSV formats, and ReadyTalent extraction on a mocked portal. [What each test covers](docs/ARCHITECTURE.md#tests)
+Eleven small Node scripts check the fact rules, merging, search filters, link parsing, pay, distances, the Markdown and CSV formats, and ReadyTalent extraction on a mocked portal and the browser demo's sample answers. [What each test covers](docs/ARCHITECTURE.md#tests)
 
 ## Deployment
 
@@ -190,6 +190,7 @@ src/              React interface
   ground.ts       Fact rules
   store.ts        Multi-device saving
   Resume.tsx      A4 templates and page fitting
+demo/             Browser demo: sample data and stand-ins for the desktop app
 test/             Self-checks
 docs/             Guides, diagrams and screenshots
 graphify-out/     Generated map of the code

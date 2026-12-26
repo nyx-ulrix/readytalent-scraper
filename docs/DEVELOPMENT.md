@@ -55,6 +55,7 @@ The checks are plain Node scripts with no test framework. [What each one covers]
 | `src/Resume.tsx`, `src/styles.css` | A4 templates, fitting and pagination |
 | `src/markdown.ts`, `links.ts`, `linkify.tsx`, `geo.ts`, `pay.ts`, `csv.ts` | Small helpers, most with their own test |
 | `src/appShared.ts`, `src/ui/common.tsx` | Shared helpers and interface parts |
+| `demo/`, `vite.demo.config.ts` | Browser demo with sample data |
 | `test/`, `electron/*.test.cjs` | Self-checks |
 | `.github/workflows/release.yml` | Release builds |
 
@@ -65,6 +66,26 @@ The checks are plain Node scripts with no test framework. [What each one covers]
 **Add a resume template.** Add the name to `Template` in `src/types.ts`, a `.tpl-<name>` block in `src/styles.css`, and the option in `src/pages/ResumeTab.tsx`.
 
 **Change the saved state.** Add the field to `State` and `defaultState` in `src/types.ts`. `normalize()` in `src/store.ts` fills in missing fields. For a one-time change to existing data, raise `defaultsVersion` there.
+
+## Browser demo
+
+```bash
+pnpm run build:demo                                                    # static site in dist-demo/
+pnpm exec vite preview --config vite.demo.config.ts --port 4300        # try it at http://localhost:4300
+```
+
+The demo is the same interface as the desktop app. `vite.demo.config.ts` starts it from `demo/main.ts` instead of `src/main.tsx`, and `demo/bridge.ts` answers everything the laptop app normally would. `pnpm build` and the installers don't include any of it.
+
+| Part | In the demo |
+| --- | --- |
+| Profile, jobs and employers | Made up, in `demo/data.ts`. Deadlines are counted from today, so they don't go stale. |
+| Keywords, resumes, cover letters, role and search-term suggestions | Written in advance, then passed through the app's own fact rules. No AI is called. |
+| Exchange rate and the "Near" filter | One fixed rate and a short list of MRT stations |
+| Save PDF | The browser's print window |
+| Scraping, reading links, signing in, API keys, other AI actions | Show "not available in the demo" |
+| Saved changes | This browser's storage. **Start over** clears them. |
+
+The page's content security policy blocks all outgoing requests. The prepared answers are matched on how each prompt in `src/ai.ts` begins, so `test/demo.test.mjs` fails if a prompt is reworded: update `answer()` in `demo/bridge.ts` to match.
 
 ## Build installers
 

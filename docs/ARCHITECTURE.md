@@ -375,6 +375,7 @@ What AutoResume runs on, what it connects to, and what each needs. The only pers
 | `test/csv.test.ts` | Spreadsheet export escaping |
 | `electron/scrape.test.cjs` | ReadyTalent extraction (jobs and your applications) on a mocked portal |
 | `electron/applications.test.cjs` | Turning ReadyTalent applications into applied / rejected marks |
+| `test/demo.test.mjs` | The browser demo's prepared answers, run through the real AI functions and fact rules |
 
 The release workflow also runs `tsc --noEmit` before building. It runs on `v*` tags only, so ordinary pushes are checked locally with `pnpm test`.
 

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-demo/
 release/
 # graphify: publish the graph (graph.json, graph.html, GRAPH_REPORT.md), not its cache or local paths
 graphify-out/cache/
