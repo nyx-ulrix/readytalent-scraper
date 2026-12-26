@@ -2,7 +2,7 @@
 
 **Find a job, then send a resume written for it.** A desktop app for Windows and macOS that collects job postings and turns your details into tailored A4 resumes and cover letters.
 
-[Download](https://github.com/nyx-ulrix/readytalent-scraper/releases/latest) · [User guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Decisions](docs/DECISIONS.md) · [Development](docs/DEVELOPMENT.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+[**Live demo**](https://autoresume-demo.liewjiaen.com) · [Download](https://github.com/nyx-ulrix/readytalent-scraper/releases/latest) · [User guide](docs/GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Decisions](docs/DECISIONS.md) · [Development](docs/DEVELOPMENT.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![React 19](https://img.shields.io/badge/React_19-087EA4?logo=react&logoColor=white)
