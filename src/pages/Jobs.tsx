@@ -189,6 +189,30 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
     return list.sort(cmp[sort] || cmp.posted); // a remembered sort whose target was removed
   }, [jobs, q, rt, src, emp, work, lvl, company, type, course, onlySaved, appliedFilter, hideExpired, pay, sort, origin, coords, near.km, state.saved, state.applied, state.rejected, state.notHiring, hiringFilter, skillsWant, skillsAvoid, state.targets, state.hidden, showRemoved, fx]);
 
+  // The list is one Tab stop (the row last focused, else the open job, else the first); arrow keys move between rows.
+  const [lastRow, setLastRow] = useState("");
+  const tabRow = [lastRow, sel?.id].find((id) => shown.some((j) => j.id === id)) ?? shown[0]?.id;
+  /** Focus the row `step` away from the one holding `el`, stopping at the ends; `leaving`: that row is about to go, so fall back to the other side. */
+  const focusRow = (el: HTMLElement, step: number, leaving = false) => {
+    const rows = [...el.closest(".list")!.querySelectorAll<HTMLElement>(".row-open")];
+    const at = rows.findIndex((r) => r.parentElement!.contains(el));
+    const to = at + step;
+    rows[leaving && to >= rows.length ? at - 1 : Math.max(0, Math.min(rows.length - 1, to))]?.focus();
+  };
+  const onRowKey = (e: React.KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowUp: -1, ArrowDown: 1, Home: -Infinity, End: Infinity }[e.key];
+    if (!step || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    focusRow(e.currentTarget, step);
+  };
+  const onRowFocus = (id: string) => (e: React.FocusEvent<HTMLElement>) => {
+    setLastRow(id);
+    if (!e.target.matches(":focus-visible")) return; // a mouse press must not scroll the row from under the pointer
+    const row = e.currentTarget;
+    row.style.scrollMarginTop = `${row.closest(".list")!.querySelector<HTMLElement>(".toolbar")!.offsetHeight}px`; // keep it clear of the sticky toolbar
+    row.scrollIntoView({ block: "nearest" });
+  };
+
   return (
     <div className={`jobs ${sel ? "has-sel" : ""}`}>
       {header}
@@ -344,12 +368,14 @@ export function Jobs({ mode, jobs, state, update, sel, setSel, open, header, onC
           {!filtersOpen && geoStatus && <div className="small muted">{geoStatus}</div>}
         </div>
         {shown.map((j) => (
-          <div key={j.id} data-working={taskOf(j.id).running.length ? "1" : undefined} className={`job-row ${sel?.id === j.id ? "on" : ""}${hidden.has(j.id) ? " removed" : ""}`} onClick={() => setSel(j)}>
-            {hidesRemoved && <button className="ghost small row-x" title={hidden.has(j.id) ? "Bring this job back" : "Not interested: remove from the list"} aria-label={hidden.has(j.id) ? "Restore job" : "Remove job"}
-              onClick={(ev) => { ev.stopPropagation(); update((s) => { const h = new Set(s.hidden || []); if (h.has(j.id)) h.delete(j.id); else h.add(j.id); return { ...s, hidden: [...h] }; }); if (sel?.id === j.id && !hidden.has(j.id)) setSel(null); }}>{hidden.has(j.id) ? "↺" : "✕"}</button>}
-            <div className="t">{taskOf(j.id).running.length ? <span className="applied-tag working-tag">✦ working</span> : null}{notHiring(j.id) ? <span className="applied-tag paused-tag">⏸ Not hiring</span> : null}{rejectedOn(j.id) ? <span className="applied-tag rejected-tag">✗ Rejected</span> : state.applied?.[j.id] ? <span className="applied-tag">✓ {appStatusOf(j.id)}</span> : null}{state.saved.includes(j.id) ? "♥ " : ""}{j.title}</div>
-            <div className="m">{j.company}</div>
-            <div className="m">{[sourceOf(j), j.workplace, j.type, [j.salary, sgdHint(j.salary, fx) && `(${sgdHint(j.salary, fx)})`].filter(Boolean).join(" "), j.expired ? "expired" : "", mode === "applied" && state.applied?.[j.id] ? `applied ${new Date(state.applied[j.id]).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}` : "", distOf(j) !== null ? `📍 ${formatKm(distOf(j)!)}` : "", fetchedOn(j) && `fetched ${fetchedOn(j)}`].filter(Boolean).join(" · ")}</div>
+          <div key={j.id} data-working={taskOf(j.id).running.length ? "1" : undefined} className={`job-row ${sel?.id === j.id ? "on" : ""}${hidden.has(j.id) ? " removed" : ""}`} onFocus={onRowFocus(j.id)} onKeyDown={onRowKey}>
+            <button className="row-open" tabIndex={j.id === tabRow ? 0 : -1} aria-current={sel?.id === j.id || undefined} onClick={() => setSel(j)}>
+              <span className="t">{taskOf(j.id).running.length ? <span className="applied-tag working-tag">✦ working</span> : null}{notHiring(j.id) ? <span className="applied-tag paused-tag">⏸ Not hiring</span> : null}{rejectedOn(j.id) ? <span className="applied-tag rejected-tag">✗ Rejected</span> : state.applied?.[j.id] ? <span className="applied-tag">✓ {appStatusOf(j.id)}</span> : null}{state.saved.includes(j.id) ? "♥ " : ""}{j.title}</span>
+              <span className="m">{j.company}</span>
+              <span className="m">{[sourceOf(j), j.workplace, j.type, [j.salary, sgdHint(j.salary, fx) && `(${sgdHint(j.salary, fx)})`].filter(Boolean).join(" "), j.expired ? "expired" : "", mode === "applied" && state.applied?.[j.id] ? `applied ${new Date(state.applied[j.id]).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}` : "", distOf(j) !== null ? `📍 ${formatKm(distOf(j)!)}` : "", fetchedOn(j) && `fetched ${fetchedOn(j)}`].filter(Boolean).join(" · ")}</span>
+            </button>
+            {hidesRemoved && <button className="ghost small row-x" tabIndex={j.id === tabRow ? 0 : -1} title={hidden.has(j.id) ? "Bring this job back" : "Not interested: remove from the list"} aria-label={hidden.has(j.id) ? `Restore job: ${j.title}` : `Remove job: ${j.title}`}
+              onClick={(ev) => { if (!showRemoved) focusRow(ev.currentTarget, 1, true); update((s) => { const h = new Set(s.hidden || []); if (h.has(j.id)) h.delete(j.id); else h.add(j.id); return { ...s, hidden: [...h] }; }); if (sel?.id === j.id && !hidden.has(j.id)) setSel(null); }}>{hidden.has(j.id) ? "↺" : "✕"}</button>}
           </div>
         ))}
         {!shown.length && <div className="empty">{jobs.length ? "No matches." : { all: "No jobs yet. Use Find jobs to scrape ReadyTalent, search LinkedIn and Indeed, or paste a posting.", targets: "No jobs for this title yet. On the Find jobs tab, open it under \"Target a specific job title\" and press Search jobs like this.", saved: "Nothing saved yet. Use ♡ Save on any job.", applied: "No applications yet. Use \"Mark applied\" on a job you applied for." }[mode]}</div>}

@@ -313,7 +313,7 @@ export function LetterPage({ p, text, template, onFit }: { p: Profile; text: str
     <A4 className={`page letter tpl-${template}${tight ? " tight" : ""}`} fitKey={`${Math.min(level, 1)}|${key}`} onFit={(r) => (level === 0 && !r.fits ? report(null)(r) : onFit?.({ ...r, tight: d.tight, hiddenBullets: 0 }))}>
       <header>
         <h1>{p.name || "Your Name"}</h1>
-        <div className="contact">{contact.map((c, i) => <span key={i}><Linkify text={c} phone={c === p.phone} /></span>)}</div>
+        <div className="contact">{contact.map((c, i) => <span key={i}>{i > 0 && template === "standard" && " • "}<Linkify text={c} phone={c === p.phone} /></span>)}</div>
       </header>
       <div className="date">{new Date().toLocaleDateString("en-SG", { day: "numeric", month: "long", year: "numeric" })}</div>
       {text.split(/\n\s*\n/).map((para, i) => <p key={i}><Linkify text={para.trim()} /></p>)}

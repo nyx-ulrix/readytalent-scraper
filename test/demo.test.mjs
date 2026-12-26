@@ -25,5 +25,14 @@ try {
   }
   await assert.rejects(ai.extractKeywords(cfg, { ...samples[0].job, title: "Something else" }, source), /isn't available in the demo/);
   assert.equal((await fetch("https://api.openai.com/v1/models")).status, 503);
+
+  // The screens' markup: separated contact details on the Standard letter, and job rows that are real buttons with one Tab stop.
+  const { createElement: h } = await import("react"), { renderToStaticMarkup: html } = await import("react-dom/server");
+  const [{ LetterPage }, { Jobs }] = [await load("/src/Resume.tsx"), await load("/src/pages/Jobs.tsx")];
+  const contact = html(h(LetterPage, { p: s.profile, text: "Hi", template: "standard" })).match(/class="contact">(.*?)<\/div>/)[1].replace(/<[^>]+>/g, "");
+  assert.ok(contact.startsWith(`${s.profile.email} • ${s.profile.phone} • ${s.profile.location}`), contact);
+  const list = html(h(Jobs, { mode: "saved", jobs: samples.map((x) => x.job), state: s, update() {}, sel: null, setSel() {}, open() {} }));
+  assert.equal(list.match(/<button class="row-open"/g).length, samples.length);
+  assert.equal(list.match(/<button class="row-open" tabindex="0"/g).length, 1);
   console.log("demo ok");
 } finally { await vite.close(); }

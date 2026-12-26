@@ -36,15 +36,10 @@ document.addEventListener("click", (e) => {
   say("This is sample data, so the link goes nowhere.");
 }, true);
 
-// Nobody should type a real password or API key into a demo, and job rows need to be reachable with the keyboard.
+// Nobody should type a real password or API key into a demo.
 new MutationObserver(() => {
   for (const el of document.querySelectorAll<HTMLInputElement>("input[type=password]:enabled")) { el.disabled = true; el.placeholder = "Not available in the demo"; }
   for (const o of document.querySelectorAll<HTMLOptionElement>("option:enabled")) if (o.text.endsWith("(no key)") && !/-(cli|code)$/.test(o.value)) o.disabled = true;
-  for (const row of document.querySelectorAll<HTMLElement>(".job-row:not([tabindex])")) row.tabIndex = 0;
 }).observe(document.getElementById("root")!, { childList: true, subtree: true });
-document.addEventListener("keydown", (e) => {
-  const el = e.target as HTMLElement;
-  if ((e.key === "Enter" || e.key === " ") && el.matches(".job-row")) { e.preventDefault(); el.click(); }
-});
 
 void import("../src/main");
